@@ -1,0 +1,947 @@
+// ============================================================================
+// FILE SUMMARY: /firestore.rules
+// ============================================================================
+// 1. File Name & Purpose:
+//    - /firestore.rules — Server-side Cloud Firestore Security Rules.
+//    - Evaluated directly on Google Cloud Firestore servers on EVERY read/write
+//      coming from `/src/client/realtime-db.ts` and `/src/client/auth.ts`.
+//
+// 2. Responsibilities:
+//    - Enforces default-deny security (`allow read, write: if false;` fallback).
+//    - Separates Authentication ("who are you?", via Firebase Auth JWT & email
+//      verification) from Authorization ("what are you allowed to do?", via
+//      `isOwner(userId)` and `isAdmin()`).
+//    - Strictly validates every document field's type, length, allowed keys
+//      (`hasAll` + `hasOnly`), and immutability rules (`createdAt`, `authorUid`,
+//      `resultsFinalized` one-time lock).
+//    - Protects team capacities in atomic transactions (`enrolledCount <= maxCapacity`
+//      and `existsAfter` cross-document checks between `/teams` and `/enrollments`).
+//
+// 3. Important Helper Functions & Collections:
+//    - Auth helpers: `isSignedIn()`, `isVerified()`, `isOwner()`, `admin grants`, `isAdmin()`.
+//    - Schema validators: `isValidUserProfile`, `isValidPost`, `isValidEventTeam`,
+//      `isValidEventEnrollment`, `isValidPerformanceRecord`, `isValidLeaderboardEntry`,
+//      `isValidPracticeLog`, `isValidSport`, `isValidStudent`, `isValidMatch`.
+//    - Collections: `/users/{userId}` (+ `/practiceLogs`), `/admins`, `/sports`,
+//      `/students`, `/studentContacts`, `/matches`, `/posts` (+ `/teams`, `/enrollments`),
+//      `/performanceHistory`, `/leaderboard`.
+//
+// 4. Connected Files:
+//    - `/src/client/realtime-db.ts` & `/src/client/auth.ts` (must send payloads
+//      matching these exact field lists and timestamps).
+//    - `/firestore.rules.test.ts` (automated emulator tests verifying these rules).
+//    - `/eslint.config.js` (linted via `@firebase/eslint-plugin-security-rules`).
+//
+// 5. Data Flow (In & Out):
+//    - Input: Firestore read/write requests carrying `request.auth` and `request.resource.data`.
+//    - Output: Boolean allow/deny decision enforced before any data is read or saved.
+//
+// 6. Position in Overall Application Flow:
+//    - Acts as the final backend security gatekeeper for all browser-to-Firestore
+//      operations (impossible to bypass from browser DevTools).
+//
+// 7. Simple Beginner Explanation:
+//    - Even though the browser talks directly to Firestore, Firestore acts like
+//      a strict bouncer using this file: it checks the user's verified ID badge,
+//      makes sure students can't edit admin events or fake points, and verifies
+//      every field has valid data before saving.
+// ============================================================================
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net: any path not explicitly matched below is blocked.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // A successful GET, even for a missing document, signals support for creator fields.
+    match /features/ownership {
+      allow get: if isAdmin();
+    }
+
+    // Reusable hardened security primitives (ID format checks, auth & role checks)
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidShortId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 64
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Validation Blueprint: UserProfile
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'photoURL', 'role', 'linkedStudentId',
+          'college', 'course', 'duration', 'weight', 'height', 'age',
+          'sportsPlayed', 'bio', 'profileCompleted',
+          'designation', 'department', 'adminRole', 'officeLocation', 'contactNumber', 'adminProfileCompleted',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 100
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && isOptionalString(data, 'photoURL', 500)
+        && data.role is string
+        && data.role in ['student', 'admin']
+        && (!('linkedStudentId' in data) || (
+          data.linkedStudentId is string
+          && data.linkedStudentId.size() <= 64
+          && data.linkedStudentId.matches('^[a-zA-Z0-9_\\-]*$')
+        ))
+        && isOptionalString(data, 'college', 120)
+        && isOptionalString(data, 'course', 100)
+        && isOptionalString(data, 'duration', 60)
+        && isOptionalString(data, 'weight', 40)
+        && isOptionalString(data, 'height', 40)
+        && (!('age' in data) || (
+          data.age is int
+          && data.age >= 12
+          && data.age <= 100
+        ))
+        && (!('sportsPlayed' in data) || (
+          data.sportsPlayed is list
+          && data.sportsPlayed.size() <= 10
+          && (data.sportsPlayed.size() == 0 || (
+            data.sportsPlayed[0] is string
+            && data.sportsPlayed[0].size() >= 1
+            && data.sportsPlayed[0].size() <= 60
+          ))
+        ))
+        && isOptionalString(data, 'bio', 600)
+        && (!('profileCompleted' in data) || data.profileCompleted is bool)
+        && isOptionalString(data, 'designation', 100)
+        && isOptionalString(data, 'department', 100)
+        && isOptionalString(data, 'adminRole', 100)
+        && isOptionalString(data, 'officeLocation', 120)
+        && isOptionalString(data, 'contactNumber', 30)
+        && (!('adminProfileCompleted' in data) || data.adminProfileCompleted is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: AdminGrant
+    function isValidAdminGrant(data) {
+      return data.keys().hasAll(['uid', 'email', 'grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'grantedBy', 'createdAt'])
+        && isValidId(data.uid)
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && isValidId(data.grantedBy)
+        && data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: SportProgram
+    function isValidSport(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'category', 'coach', 'venue', 'season', 'schedule',
+          'maxRoster', 'status', 'wins', 'losses', 'pointsFor', 'pointsAgainst',
+          'image', 'summary', 'visibility', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'authorUid',
+          'id', 'name', 'category', 'coach', 'venue', 'season', 'schedule',
+          'maxRoster', 'status', 'wins', 'losses', 'pointsFor', 'pointsAgainst',
+          'image', 'summary', 'visibility', 'createdAt', 'updatedAt'
+        ])
+        && isValidShortId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.category is string && data.category in ['Team Court', 'Field & Pitch', 'Track & Field', 'Aquatics']
+        && data.coach is string && data.coach.size() >= 1 && data.coach.size() <= 100
+        && data.venue is string && data.venue.size() >= 1 && data.venue.size() <= 120
+        && data.season is string && data.season.size() >= 1 && data.season.size() <= 60
+        && data.schedule is string && data.schedule.size() >= 1 && data.schedule.size() <= 100
+        && data.maxRoster is int && data.maxRoster >= 1 && data.maxRoster <= 200
+        && data.status is string && data.status in ['Active', 'Off-Season']
+        && data.wins is int && data.wins >= 0 && data.wins <= 1000
+        && data.losses is int && data.losses >= 0 && data.losses <= 1000
+        && data.pointsFor is int && data.pointsFor >= 0 && data.pointsFor <= 100000
+        && data.pointsAgainst is int && data.pointsAgainst >= 0 && data.pointsAgainst <= 100000
+        && data.image is string && data.image.size() <= 500
+        && data.summary is string && data.summary.size() <= 600
+        && data.visibility is string && data.visibility == 'public'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: StudentAthlete (PII-free public athletic profile)
+    function isValidStudent(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'studentCode', 'department', 'year', 'jersey',
+          'primarySportId', 'enrolledSports', 'position', 'matchesPlayed',
+          'wins', 'points', 'rating', 'personalBest', 'bio', 'logs',
+          'visibility', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'authorUid',
+          'id', 'name', 'studentCode', 'department', 'year', 'jersey',
+          'primarySportId', 'enrolledSports', 'position', 'matchesPlayed',
+          'wins', 'points', 'rating', 'personalBest', 'bio', 'logs',
+          'ownerUid', 'visibility', 'createdAt', 'updatedAt'
+        ])
+        && isValidShortId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.studentCode is string && data.studentCode.size() >= 1 && data.studentCode.size() <= 40
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 80
+        && data.year is string && data.year in ['Freshman', 'Sophomore', 'Junior', 'Senior', 'Graduate']
+        && data.jersey is int && data.jersey >= 0 && data.jersey <= 99
+        && isValidShortId(data.primarySportId)
+        && data.enrolledSports is list
+        && data.enrolledSports.size() <= 10
+        && (data.enrolledSports.size() == 0 || (data.enrolledSports[0] is string && data.enrolledSports[0].size() <= 64))
+        && data.position is string && data.position.size() <= 100
+        && data.matchesPlayed is int && data.matchesPlayed >= 0 && data.matchesPlayed <= 500
+        && data.wins is int && data.wins >= 0 && data.wins <= 500
+        && data.points is number && data.points >= 0 && data.points <= 100000
+        && data.rating is number && data.rating >= 0 && data.rating <= 100
+        && data.personalBest is string && data.personalBest.size() <= 120
+        && data.bio is string && data.bio.size() <= 600
+        && data.logs is list
+        && data.logs.size() <= 50
+        && (data.logs.size() == 0 || data.logs[0] is map)
+        && (!('ownerUid' in data) || (
+          data.ownerUid is string
+          && data.ownerUid.size() <= 128
+          && data.ownerUid.matches('^[a-zA-Z0-9_\\-]*$')
+        ))
+        && data.visibility is string && data.visibility == 'public'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: StudentContact (Isolated PII email record)
+    function isValidStudentContact(data) {
+      return data.keys().hasAll(['studentId', 'email', 'ownerUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['studentId', 'email', 'ownerUid', 'createdAt', 'updatedAt'])
+        && isValidShortId(data.studentId)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.ownerUid is string && data.ownerUid.size() <= 128 && data.ownerUid.matches('^[a-zA-Z0-9_\\-]*$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: MatchEvent
+    function isValidMatch(data) {
+      return data.keys().hasAll([
+          'id', 'sportId', 'title', 'homeTeam', 'awayTeam', 'date', 'time',
+          'venue', 'round', 'status', 'mvp', 'notes', 'visibility', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'authorUid',
+          'id', 'sportId', 'title', 'homeTeam', 'awayTeam', 'date', 'time',
+          'venue', 'round', 'status', 'homeScore', 'awayScore', 'mvp', 'notes',
+          'visibility', 'createdAt', 'updatedAt'
+        ])
+        && isValidShortId(data.id)
+        && isValidShortId(data.sportId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.homeTeam is string && data.homeTeam.size() >= 1 && data.homeTeam.size() <= 100
+        && data.awayTeam is string && data.awayTeam.size() >= 1 && data.awayTeam.size() <= 100
+        && data.date is string && data.date.size() >= 4 && data.date.size() <= 20
+        && data.time is string && data.time.size() >= 3 && data.time.size() <= 20
+        && data.venue is string && data.venue.size() >= 1 && data.venue.size() <= 120
+        && data.round is string && data.round.size() >= 1 && data.round.size() <= 80
+        && data.status is string && data.status in ['Scheduled', 'Postponed', 'Completed']
+        && (!('homeScore' in data) || data.homeScore == null || (data.homeScore is int && data.homeScore >= 0 && data.homeScore <= 10000))
+        && (!('awayScore' in data) || data.awayScore == null || (data.awayScore is int && data.awayScore >= 0 && data.awayScore <= 10000))
+        && data.mvp is string && data.mvp.size() <= 120
+        && data.notes is string && data.notes.size() <= 600
+        && data.visibility is string && data.visibility == 'public'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: AdminPost (Admin-only Sports Events with lifecycle, team/individual mode, and result finalization)
+    function isValidPost(data) {
+      return data.keys().hasAll([
+          'id', 'title', 'category', 'priority', 'sportId',
+          'authorUid', 'authorName', 'pinned', 'visibility', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'category', 'priority', 'sportId', 'sportName', 'body',
+          'eventDate', 'eventTime', 'endTime', 'eventStatus', 'participationType',
+          'place', 'duration', 'prize', 'criteria', 'registrationDeadline',
+          'teamSize', 'contactInfo', 'otherDetails',
+          'resultsFinalized', 'resultSummary', 'bonusPlayerUids',
+          'authorUid', 'authorName', 'pinned', 'visibility', 'createdAt', 'updatedAt'
+        ])
+        && isValidShortId(data.id)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.category is string && data.category in ['Sports Event', 'Tournament', 'Tryouts & Roster', 'Schedule Update', 'General Notice', 'Match Alert']
+        && data.priority is string && data.priority in ['Normal', 'Urgent']
+        && isValidShortId(data.sportId)
+        && isOptionalString(data, 'sportName', 100)
+        && isOptionalString(data, 'body', 2000)
+        && isOptionalString(data, 'eventDate', 40)
+        && isOptionalString(data, 'eventTime', 40)
+        && isOptionalString(data, 'endTime', 40)
+        && (!('eventStatus' in data) || (data.eventStatus is string && data.eventStatus in ['Upcoming', 'Ongoing', 'Finished']))
+        && (!('participationType' in data) || (data.participationType is string && data.participationType in ['individual', 'team']))
+        && isOptionalString(data, 'place', 160)
+        && isOptionalString(data, 'duration', 80)
+        && isOptionalString(data, 'prize', 160)
+        && isOptionalString(data, 'criteria', 600)
+        && isOptionalString(data, 'registrationDeadline', 40)
+        && isOptionalString(data, 'teamSize', 80)
+        && isOptionalString(data, 'contactInfo', 160)
+        && isOptionalString(data, 'otherDetails', 600)
+        && (!('resultsFinalized' in data) || data.resultsFinalized is bool)
+        && isOptionalString(data, 'resultSummary', 300)
+        && (!('bonusPlayerUids' in data) || (
+          data.bonusPlayerUids is list
+          && data.bonusPlayerUids.size() <= 50
+          && (data.bonusPlayerUids.size() == 0 || (
+            data.bonusPlayerUids[0] is string
+            && data.bonusPlayerUids[0].size() >= 1
+            && data.bonusPlayerUids[0].size() <= 128
+          ))
+        ))
+        && isValidId(data.authorUid)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100
+        && data.pinned is bool
+        && data.visibility is string && data.visibility == 'public'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: EventTeam (Team created by admin for a team-based event)
+    function isValidEventTeam(data) {
+      return data.keys().hasAll([
+          'id', 'postId', 'name', 'maxCapacity', 'enrolledCount', 'visibility', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'postId', 'name', 'maxCapacity', 'enrolledCount', 'visibility', 'createdAt', 'updatedAt'
+        ])
+        && isValidShortId(data.id)
+        && isValidShortId(data.postId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.maxCapacity is int && data.maxCapacity >= 1 && data.maxCapacity <= 200
+        && data.enrolledCount is int && data.enrolledCount >= 0 && data.enrolledCount <= data.maxCapacity
+        && data.visibility is string && data.visibility == 'public'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: EventEnrollment (Student event enrollment with optional team assignment)
+    function isValidEventEnrollment(data) {
+      return data.keys().hasAll(['uid', 'postId', 'studentName', 'createdAt'])
+        && data.keys().hasOnly([
+          'uid', 'postId', 'studentId', 'teamId', 'teamName', 'studentName', 'email',
+          'college', 'course', 'duration', 'age', 'height', 'weight',
+          'sportsPlayed', 'bio', 'createdAt'
+        ])
+        && isValidId(data.uid)
+        && isValidShortId(data.postId)
+        && (!('studentId' in data) || (
+          data.studentId is string
+          && data.studentId.size() <= 64
+          && data.studentId.matches('^[a-zA-Z0-9_\\-]*$')
+        ))
+        && (!('teamId' in data) || (
+          data.teamId is string
+          && data.teamId.size() <= 64
+          && data.teamId.matches('^[a-zA-Z0-9_\\-]*$')
+        ))
+        && isOptionalString(data, 'teamName', 100)
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 100
+        && isOptionalString(data, 'email', 254)
+        && isOptionalString(data, 'college', 120)
+        && isOptionalString(data, 'course', 100)
+        && isOptionalString(data, 'duration', 60)
+        && (!('age' in data) || (
+          data.age is int
+          && data.age >= 12
+          && data.age <= 100
+        ))
+        && isOptionalString(data, 'height', 40)
+        && isOptionalString(data, 'weight', 40)
+        && (!('sportsPlayed' in data) || (
+          data.sportsPlayed is list
+          && data.sportsPlayed.size() <= 10
+          && (data.sportsPlayed.size() == 0 || (
+            data.sportsPlayed[0] is string
+            && data.sportsPlayed[0].size() >= 1
+            && data.sportsPlayed[0].size() <= 60
+          ))
+        ))
+        && isOptionalString(data, 'bio', 600)
+        && data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: PerformanceRecord (Immutable event performance award: 1 pt base + optional 0.5 bonus)
+    function isValidPerformanceRecord(data) {
+      return data.keys().hasAll([
+          'id', 'studentUid', 'studentName', 'postId', 'eventName', 'sportName',
+          'participationType', 'basePoints', 'bonusPoints', 'totalPoints',
+          'isBonusPlayer', 'visibility', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'studentUid', 'studentName', 'postId', 'eventName', 'sportName',
+          'eventDate', 'participationType', 'teamName', 'matchScore',
+          'basePoints', 'bonusPoints', 'totalPoints', 'isBonusPlayer',
+          'visibility', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.studentUid)
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 100
+        && isValidShortId(data.postId)
+        && data.eventName is string && data.eventName.size() >= 1 && data.eventName.size() <= 140
+        && data.sportName is string && data.sportName.size() <= 100
+        && isOptionalString(data, 'eventDate', 40)
+        && data.participationType is string && data.participationType in ['individual', 'team']
+        && isOptionalString(data, 'teamName', 100)
+        && isOptionalString(data, 'matchScore', 300)
+        && data.basePoints is number && data.basePoints == 1
+        && data.bonusPoints is number && (data.bonusPoints == 0 || data.bonusPoints == 0.5)
+        && data.totalPoints is number && data.totalPoints == (data.basePoints + data.bonusPoints)
+        && data.isBonusPlayer is bool
+        && ((data.isBonusPlayer && data.bonusPoints == 0.5) || (!data.isBonusPlayer && data.bonusPoints == 0))
+        && data.visibility is string && data.visibility == 'public'
+        && data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: LeaderboardEntry (PII-free aggregate performance score)
+    function isValidLeaderboardEntry(data) {
+      return data.keys().hasAll([
+          'uid', 'studentName', 'totalPoints', 'eventsParticipated',
+          'bonusAwards', 'visibility', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'studentName', 'college', 'course', 'sportsPlayed',
+          'totalPoints', 'eventsParticipated', 'bonusAwards',
+          'visibility', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 100
+        && isOptionalString(data, 'college', 120)
+        && isOptionalString(data, 'course', 100)
+        && (!('sportsPlayed' in data) || (
+          data.sportsPlayed is list
+          && data.sportsPlayed.size() <= 10
+          && (data.sportsPlayed.size() == 0 || (
+            data.sportsPlayed[0] is string
+            && data.sportsPlayed[0].size() >= 1
+            && data.sportsPlayed[0].size() <= 60
+          ))
+        ))
+        && data.totalPoints is number && data.totalPoints >= 0 && data.totalPoints <= 100000
+        && data.eventsParticipated is int && data.eventsParticipated >= 0 && data.eventsParticipated <= 1000
+        && data.bonusAwards is int && data.bonusAwards >= 0 && data.bonusAwards <= 1000
+        && data.visibility is string && data.visibility == 'public'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: PracticeLog (Private personal student practice log entry)
+    function isValidPracticeLog(data) {
+      return data.keys().hasAll(['id', 'uid', 'metric', 'value', 'date', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'uid', 'sport', 'metric', 'value', 'date', 'note', 'createdAt', 'updatedAt'])
+        && isValidShortId(data.id)
+        && isValidId(data.uid)
+        && isOptionalString(data, 'sport', 60)
+        && data.metric is string && data.metric.size() >= 1 && data.metric.size() <= 80
+        && data.value is string && data.value.size() >= 1 && data.value.size() <= 60
+        && data.date is string && data.date.size() >= 4 && data.date.size() <= 20
+        && isOptionalString(data, 'note', 240)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ==========================================================================
+    // COLLECTION SECURITY RULES (Who can read, create, update, or delete)
+    // ==========================================================================
+
+    // Collection: /users/{userId} (Private user profiles — strictly owner-only)
+    // Prevents listing all users (`allow list: if false`) to protect emails and PII.
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && incoming().uid == request.auth.uid
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          incoming().role == 'student' ||
+          (incoming().role == 'admin' && isAdmin())
+        );
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().uid == request.auth.uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'photoURL', 'linkedStudentId',
+              'college', 'course', 'duration', 'weight', 'height', 'age',
+              'sportsPlayed', 'bio', 'profileCompleted', 'updatedAt'
+            ])
+          ) ||
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'photoURL', 'linkedStudentId', 'role',
+              'college', 'course', 'duration', 'weight', 'height', 'age',
+              'sportsPlayed', 'bio', 'profileCompleted',
+              'designation', 'department', 'adminRole', 'officeLocation', 'contactNumber', 'adminProfileCompleted',
+              'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerified() && isValidId(userId) && isOwner(userId);
+
+      // Subcollection: /users/{userId}/practiceLogs/{logId}
+      match /practiceLogs/{logId} {
+        allow get: if isVerified()
+          && isValidId(userId)
+          && isValidShortId(logId)
+          && isOwner(userId);
+
+        allow list: if isVerified()
+          && isValidId(userId)
+          && isOwner(userId)
+          && resource.data.uid == request.auth.uid;
+
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidShortId(logId)
+          && isOwner(userId)
+          && isValidPracticeLog(incoming())
+          && incoming().id == logId
+          && incoming().uid == userId
+          && incoming().uid == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerified()
+          && isValidId(userId)
+          && isValidShortId(logId)
+          && isOwner(userId)
+          && isValidPracticeLog(incoming())
+          && incoming().id == existing().id
+          && incoming().uid == existing().uid
+          && incoming().uid == request.auth.uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'sport', 'metric', 'value', 'date', 'note', 'updatedAt'
+          ])
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow delete: if isVerified()
+          && isValidId(userId)
+          && isValidShortId(logId)
+          && isOwner(userId);
+      }
+    }
+
+    // Collection: /admins/{userId}
+    // Provision grants only in the project console or a trusted Admin SDK.
+    match /admins/{userId} {
+      allow get: if isVerified() && isOwner(userId);
+      allow list, write: if false;
+    }
+
+    match /sports/{sportId} {
+      allow get: if isValidShortId(sportId) && (resource == null || existing().visibility == 'public' || isAdmin());
+      allow list: if resource.data.visibility == 'public';
+
+      allow create: if isVerified()
+        && isValidShortId(sportId)
+        && isValidSport(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().id == sportId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isVerified()
+        && isValidShortId(sportId)
+        && isValidSport(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'category', 'coach', 'venue', 'season', 'schedule',
+          'maxRoster', 'status', 'wins', 'losses', 'pointsFor', 'pointsAgainst',
+          'image', 'summary', 'updatedAt'
+        ]);
+
+      allow delete: if isVerified() && isValidShortId(sportId) && isAdmin();
+    }
+
+    // Collection: /students/{studentId}
+    match /students/{studentId} {
+      allow read: if isVerified() && (isAdmin() || resource.data.ownerUid == request.auth.uid);
+
+      allow create: if isVerified()
+        && isValidShortId(studentId)
+        && isValidStudent(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().id == studentId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isVerified()
+        && isValidShortId(studentId)
+        && isValidStudent(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'department', 'year', 'jersey', 'primarySportId',
+              'enrolledSports', 'position', 'matchesPlayed', 'wins',
+              'points', 'rating', 'personalBest', 'bio', 'logs', 'ownerUid', 'updatedAt'
+            ])
+          ) ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['enrolledSports', 'updatedAt'])
+          ) ||
+          (
+            incoming().points >= existing().points
+            && incoming().points <= existing().points + 15
+            && incoming().diff(existing()).affectedKeys().hasOnly(['logs', 'points', 'rating', 'updatedAt'])
+          ) ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'department', 'year', 'jersey', 'primarySportId',
+              'enrolledSports', 'position', 'personalBest', 'bio', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerified() && isValidShortId(studentId) && isAdmin();
+    }
+
+    // Collection: /studentContacts/{studentId}
+    match /studentContacts/{studentId} {
+      allow get: if isVerified() && isValidShortId(studentId) && (
+        (resource != null && existing().ownerUid == request.auth.uid)
+      );
+      allow list: if isVerified() && (
+        resource.data.ownerUid == request.auth.uid
+      );
+
+      allow create: if isVerified()
+        && isValidShortId(studentId)
+        && isValidStudentContact(incoming())
+        && incoming().studentId == studentId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isVerified()
+        && isValidShortId(studentId)
+        && isValidStudentContact(incoming())
+        && incoming().studentId == existing().studentId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'ownerUid', 'updatedAt'])) ||
+          (existing().ownerUid == request.auth.uid && incoming().ownerUid == existing().ownerUid && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']))
+        );
+
+      allow delete: if isVerified() && isValidShortId(studentId) && isAdmin();
+    }
+
+    // Collection: /matches/{matchId}
+    match /matches/{matchId} {
+      allow get: if isValidShortId(matchId) && (resource == null || existing().visibility == 'public' || isAdmin());
+      allow list: if resource.data.visibility == 'public';
+
+      allow create: if isVerified()
+        && isValidShortId(matchId)
+        && isValidMatch(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().id == matchId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && (
+          exists(/databases/$(database)/documents/sports/$(incoming().sportId)) ||
+          existsAfter(/databases/$(database)/documents/sports/$(incoming().sportId))
+        );
+
+      allow update: if isVerified()
+        && isValidShortId(matchId)
+        && isValidMatch(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (existing().status != 'Completed' || isAdmin())
+        && isAdmin()
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'homeScore', 'awayScore', 'mvp', 'notes', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'homeTeam', 'awayTeam', 'date', 'time', 'venue', 'round', 'status', 'notes', 'updatedAt'])
+        );
+
+      allow delete: if isVerified() && isValidShortId(matchId) && isAdmin();
+    }
+
+    // Collection: /posts/{postId} (Admin-only Sports Events)
+    match /posts/{postId} {
+      allow get: if isValidShortId(postId) && (resource == null || existing().visibility == 'public' || isAdmin());
+      allow list: if resource.data.visibility == 'public';
+
+      allow create: if isVerified()
+        && isValidShortId(postId)
+        && isValidPost(incoming())
+        && incoming().id == postId
+        && incoming().authorUid == request.auth.uid
+        && (!('resultsFinalized' in incoming()) || incoming().resultsFinalized == false)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isVerified()
+        && isValidShortId(postId)
+        && isValidPost(incoming())
+        && incoming().id == existing().id
+        && existing().authorUid == request.auth.uid
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && (
+          // Action 1: Toggle pinned flag
+          incoming().diff(existing()).affectedKeys().hasOnly(['pinned', 'updatedAt']) ||
+          // Action 2: Update event status (blocked from reopening once results are finalized)
+          (
+            (!('resultsFinalized' in existing()) || existing().resultsFinalized != true)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['eventStatus', 'updatedAt'])
+          ) ||
+          // Action 3: Finalize finished event results (strictly one-time, prevents duplicate point awards)
+          (
+            (!('resultsFinalized' in existing()) || existing().resultsFinalized != true)
+            && incoming().resultsFinalized == true
+            && incoming().eventStatus == 'Finished'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'eventStatus', 'resultsFinalized', 'resultSummary', 'bonusPlayerUids', 'updatedAt'
+            ])
+          ) ||
+          // Action 4: Edit event metadata (cannot mutate finalization flags or reopen finalized events)
+          (
+            (!('resultsFinalized' in existing()) || existing().resultsFinalized != true || incoming().eventStatus == 'Finished')
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'category', 'priority', 'sportId', 'sportName', 'body',
+              'eventDate', 'eventTime', 'endTime', 'eventStatus', 'participationType',
+              'place', 'duration', 'prize', 'criteria', 'registrationDeadline',
+              'teamSize', 'contactInfo', 'otherDetails', 'pinned', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerified() && isValidShortId(postId) && isAdmin() && existing().authorUid == request.auth.uid;
+
+      // Subcollection: /posts/{postId}/teams/{teamId} (Admin-created teams for team-based events)
+      // Uses two tiers for `update`:
+      //   Tier 1: Admin edits team name/capacity or frees a slot on participant removal.
+      //   Tier 2: Verified student atomically increments (+1) or decrements (-1) `enrolledCount`
+      //           in the exact same transaction that creates/deletes their `/enrollments/{uid}` doc.
+      match /teams/{teamId} {
+        allow get: if isValidShortId(postId) && isValidShortId(teamId) && (
+          resource == null || existing().visibility == 'public' || isAdmin()
+        );
+        allow list: if resource.data.visibility == 'public';
+
+        allow create: if isVerified()
+          && isValidShortId(postId)
+          && isValidShortId(teamId)
+          && isValidEventTeam(incoming())
+          && incoming().id == teamId
+          && incoming().postId == postId
+          && incoming().enrolledCount == 0
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isAdmin()
+          && (
+            exists(/databases/$(database)/documents/posts/$(postId)) ||
+            existsAfter(/databases/$(database)/documents/posts/$(postId))
+          );
+
+        allow update: if isVerified()
+          && isValidShortId(postId)
+          && isValidShortId(teamId)
+          && isValidEventTeam(incoming())
+          && incoming().id == existing().id
+          && incoming().postId == existing().postId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Tier 1: Admin edits team name, capacity, or decrements count on participant removal
+            (
+              isAdmin()
+              && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'maxCapacity', 'enrolledCount', 'updatedAt'])
+            ) ||
+            // Tier 2 Action A: Verified student atomic enrollment increment (+1 within capacity)
+            (
+              !isAdmin()
+              && incoming().diff(existing()).affectedKeys().hasOnly(['enrolledCount', 'updatedAt'])
+              && incoming().enrolledCount == existing().enrolledCount + 1
+              && incoming().enrolledCount <= existing().maxCapacity
+              && !exists(/databases/$(database)/documents/posts/$(postId)/enrollments/$(request.auth.uid))
+              && existsAfter(/databases/$(database)/documents/posts/$(postId)/enrollments/$(request.auth.uid))
+            ) ||
+            // Tier 2 Action B: Verified student atomic withdrawal decrement (-1)
+            (
+              !isAdmin()
+              && incoming().diff(existing()).affectedKeys().hasOnly(['enrolledCount', 'updatedAt'])
+              && incoming().enrolledCount == existing().enrolledCount - 1
+              && incoming().enrolledCount >= 0
+              && exists(/databases/$(database)/documents/posts/$(postId)/enrollments/$(request.auth.uid))
+              && !existsAfter(/databases/$(database)/documents/posts/$(postId)/enrollments/$(request.auth.uid))
+            )
+          );
+
+        allow delete: if isVerified() && isValidShortId(postId) && isValidShortId(teamId) && isAdmin();
+      }
+
+      // Subcollection: /posts/{postId}/enrollments/{userId} (Login-gated student event enrollments)
+      match /enrollments/{userId} {
+        function isOrganizer() {
+          return isAdmin() && get(/databases/$(database)/documents/posts/$(postId)).data.authorUid == request.auth.uid;
+        }
+        allow get: if isSignedIn() && isValidShortId(postId) && isValidId(userId) && (
+          isOwner(userId) || isOrganizer()
+        );
+        allow list: if isVerified() && (
+          isOrganizer() || resource.data.uid == request.auth.uid
+        );
+
+        allow create: if isVerified()
+          && isValidShortId(postId)
+          && isValidId(userId)
+          && isOwner(userId)
+          && !isAdmin()
+          && isValidEventEnrollment(incoming())
+          && incoming().uid == userId
+          && incoming().uid == request.auth.uid
+          && incoming().postId == postId
+          && (!('email' in incoming()) || incoming().email == '' || incoming().email == request.auth.token.email)
+          && incoming().createdAt == request.time
+          && get(/databases/$(database)/documents/posts/$(postId)).data.get('eventStatus', 'Upcoming') != 'Finished'
+          && (get(/databases/$(database)/documents/posts/$(postId)).data.get('participationType', 'individual') == 'team') == (incoming().get('teamId', '') != '')
+          && (
+            !('teamId' in incoming()) ||
+            incoming().teamId == '' ||
+            (
+              get(/databases/$(database)/documents/posts/$(postId)/teams/$(incoming().teamId)).data.name == incoming().teamName
+              && getAfter(/databases/$(database)/documents/posts/$(postId)/teams/$(incoming().teamId)).data.enrolledCount
+                == get(/databases/$(database)/documents/posts/$(postId)/teams/$(incoming().teamId)).data.enrolledCount + 1
+            )
+          );
+
+        allow update: if false;
+
+        allow delete: if isVerified() && isValidShortId(postId) && isValidId(userId) && (
+          isOwner(userId) || isOrganizer()
+        );
+      }
+    }
+
+    // Collection: /performanceHistory/{recordId} (Immutable event performance awards)
+    match /performanceHistory/{recordId} {
+      allow read: if isVerified() && (isAdmin() || resource.data.studentUid == request.auth.uid);
+
+      allow create: if isVerified()
+        && isValidId(recordId)
+        && isValidPerformanceRecord(incoming())
+        && incoming().id == recordId
+        && incoming().createdAt == request.time
+        && isAdmin()
+        && exists(/databases/$(database)/documents/posts/$(incoming().postId));
+
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(recordId) && isAdmin();
+    }
+
+    // Collection: /leaderboard/{studentUid} (PII-free student performance points leaderboard)
+    match /leaderboard/{studentUid} {
+      allow read: if isVerified() && (isAdmin() || resource.data.uid == request.auth.uid);
+
+      allow create: if isVerified()
+        && isValidId(studentUid)
+        && isValidLeaderboardEntry(incoming())
+        && incoming().uid == studentUid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isVerified()
+        && isValidId(studentUid)
+        && isValidLeaderboardEntry(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'studentName', 'college', 'course', 'sportsPlayed',
+          'totalPoints', 'eventsParticipated', 'bonusAwards', 'updatedAt'
+        ]);
+
+      allow delete: if isVerified() && isValidId(studentUid) && isAdmin();
+    }
+  }
+}

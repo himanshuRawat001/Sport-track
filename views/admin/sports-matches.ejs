@@ -1,0 +1,102 @@
+<%- include('../partials/head') %>
+<%- include('../partials/workspace-shell-start') %>
+
+<div class="space-y-7">
+  <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-6 border-b-2 border-[#242424]">
+    <div>
+
+      <h1 class="font-display text-4xl sm:text-5xl font-extrabold uppercase tracking-tight text-[#242424] mt-1 leading-none">
+        Sports &amp; Events
+      </h1>
+
+    </div>
+    <div class="flex flex-wrap items-center gap-3">
+      <button type="button" data-open-post-modal class="rounded-lg bg-[#3157E8] px-5 py-2.5 text-xs font-semibold text-white min-h-[42px]">+ Post an Event</button>
+      <button type="button" data-open-match-modal class="rounded-lg bg-[#3157E8] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#2446C8] transition-colors whitespace-nowrap min-h-[42px]">
+        + Post a Match
+      </button>
+    </div>
+  </div>
+
+  <!-- Search & Status Filter -->
+  <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+    <div role="tablist" aria-label="Filter events by status" class="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-white border border-[#E6E3DC] self-start">
+      <button type="button" data-post-category-filter="all" class="px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#3157E8] text-white transition-colors whitespace-nowrap">All</button>
+      <button type="button" data-post-category-filter="Upcoming" class="px-3.5 py-2 text-xs font-medium rounded-lg text-[#858585] hover:text-[#242424] transition-colors whitespace-nowrap">Upcoming</button>
+      <button type="button" data-post-category-filter="Ongoing" class="px-3.5 py-2 text-xs font-medium rounded-lg text-[#858585] hover:text-[#242424] transition-colors whitespace-nowrap">Ongoing</button>
+      <button type="button" data-post-category-filter="Finished" class="px-3.5 py-2 text-xs font-medium rounded-lg text-[#858585] hover:text-[#242424] transition-colors whitespace-nowrap">Finished</button>
+    </div>
+
+    <div class="w-full lg:w-72">
+      <label for="admin-post-search" class="sr-only">Search sports, events or matches</label>
+      <input id="admin-post-search" type="search" placeholder="Search sports, events or matches..." class="w-full rounded-lg border border-[#E6E3DC] bg-white px-3.5 py-2.5 text-sm text-[#242424] placeholder:text-[#858585] focus:border-[#3157E8] focus:outline-none" />
+    </div>
+  </div>
+
+  <div id="admin-postings-list" class="space-y-4">
+    <div class="surface-card rounded-2xl p-10 text-center text-sm text-[#858585]">
+      Loading events...
+    </div>
+  </div>
+
+  <p id="admin-posts-empty-state" class="hidden text-center text-sm text-[#858585] py-12 surface-card rounded-2xl">
+    No entries match your filter.
+  </p>
+  <details id="match-scores" class="entry-panel entry-info">
+    <summary>Matches and scores</summary>
+  <section id="admin-panel-matches" class="space-y-6">
+    <div class="surface-card rounded-2xl overflow-x-auto">
+      <div class="px-6 py-4 border-b border-[#E6E3DC] flex items-center justify-between">
+        <h2 id="admin-fixtures-heading" class="font-display text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-[#242424] leading-none">
+          Upcoming Matches (0)
+        </h2>
+      </div>
+      <table class="w-full text-left text-sm">
+        <thead class="border-b border-[#E6E3DC] bg-[#FAF9F6] font-mono text-[11px] uppercase tracking-[0.1em] text-[#858585]">
+          <tr>
+            <th class="py-3.5 px-5 font-semibold">Match</th>
+            <th class="py-3.5 px-5 font-semibold">Sport</th>
+            <th class="py-3.5 px-5 font-semibold">Date &amp; Time</th>
+            <th class="py-3.5 px-5 font-semibold">Place</th>
+            <th class="py-3.5 px-5 font-semibold">Status</th>
+            <th class="py-3.5 px-5 font-semibold text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="admin-fixtures-tbody" class="divide-y divide-[#E6E3DC]">
+          <tr><td colspan="6" class="py-8 px-5 text-center text-[#858585]">No upcoming matches yet.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="surface-card rounded-2xl overflow-x-auto">
+      <div class="px-6 py-4 border-b border-[#E6E3DC]">
+        <h2 id="admin-results-heading" class="font-display text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-[#242424] leading-none">
+          Finished Matches (0)
+        </h2>
+      </div>
+      <table class="w-full text-left text-sm">
+        <thead class="border-b border-[#E6E3DC] bg-[#FAF9F6] font-mono text-[11px] uppercase tracking-[0.1em] text-[#858585]">
+          <tr>
+            <th class="py-3.5 px-5 font-semibold">Match</th>
+            <th class="py-3.5 px-5 font-semibold">Sport</th>
+            <th class="py-3.5 px-5 font-semibold">Date</th>
+            <th class="py-3.5 px-5 font-semibold">Best Player</th>
+            <th class="py-3.5 px-5 font-semibold text-right">Score</th>
+            <th class="py-3.5 px-5 font-semibold text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="admin-results-tbody" class="divide-y divide-[#E6E3DC]">
+          <tr><td colspan="6" class="py-8 px-5 text-center text-[#858585]">No finished matches yet.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  </details>
+</div>
+
+<%- include('../partials/admin-event-form-modal') %>
+<%- include('../partials/admin-match-form-modal') %>
+
+<%- include('../partials/workspace-shell-end') %>
+<%- include('../partials/modal-and-toast') %>

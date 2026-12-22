@@ -1,0 +1,83 @@
+<%#
+  ============================================================================
+  FILE SUMMARY: /views/partials/modal-and-toast.ejs
+  ============================================================================
+  1. File Name & Purpose: /views/partials/modal-and-toast.ejs — Global shared
+     UI overlays + bottom JavaScript bundle loader.
+  2. Responsibilities:
+     - Renders `#track-toast` (floating feedback notifications).
+     - Renders `#track-confirm-modal` (promise-based Confirm/Cancel dialog).
+     - Renders `#team-enroll-modal` (team picker modal for Team events).
+     - Loads `/js/firebase-auth.js` (bundled `src/client/*`: Firebase Auth +
+       real-time Firestore DB + live DOM renderer) and `/js/app.js` (UI events).
+     - Closes `</body>` and `</html>` opened in `head.ejs`.
+  3. Important DOM IDs: `track-toast`, `track-confirm-modal`, `team-enroll-modal`,
+     `team-enroll-form`, `team-enroll-list`.
+  4. Connected Files: Included at the bottom of EVERY page template; powered by
+     `/public/js/app.js` and `/src/client/realtime-db.ts` (bundled in `firebase-auth.js`).
+  5. Data Flow: Browser scripts loaded here hydrate live Firestore data into the
+     EJS page and respond to user clicks/submissions.
+  6. Position in Flow: Final partial on every HTML response.
+  7. Simple Beginner Explanation: Places shared pop-ups at the bottom of every
+     page and loads the two JavaScript files that bring the entire site to life.
+  ============================================================================
+%>
+<!-- Global Toast Feedback -->
+<div id="track-toast" role="status" aria-live="polite" class="fixed bottom-5 right-5 z-50 hidden max-w-sm rounded-xl border border-[#242424] bg-white px-4 py-3.5 text-sm text-[#242424] shadow-xl">
+  <div class="flex items-center justify-between gap-4">
+    <span id="track-toast-message" class="font-medium">Updated successfully.</span>
+    <button type="button" id="track-toast-close" class="text-xs font-semibold text-[#3157E8] hover:text-[#2446C8] cursor-pointer">Dismiss</button>
+  </div>
+</div>
+
+<!-- Accessible Confirmation Dialog -->
+<div id="track-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title" class="fixed inset-0 z-50 hidden items-center justify-center bg-[#242424]/50 backdrop-blur-[2px] p-4">
+  <div class="w-full max-w-md rounded-xl surface-elevated overflow-hidden">
+    <div class="editorial-rule-stripe"></div>
+    <div class="p-6">
+      <h3 id="confirm-title" class="font-display text-3xl font-bold text-[#242424]">Confirm Action</h3>
+      <p id="confirm-message" class="mt-2 text-sm text-[#858585] leading-relaxed"></p>
+      <div class="mt-6 flex items-center justify-end gap-3">
+        <button type="button" id="confirm-cancel" class="rounded-lg border border-[#E6E3DC] bg-white px-4 py-2 text-xs font-semibold text-[#242424] hover:border-[#242424] min-h-[40px] cursor-pointer">Cancel</button>
+        <button type="button" id="confirm-accept" class="rounded-lg bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 min-h-[40px] cursor-pointer">Confirm</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Student Team Selection Enrollment Modal (Shared across Home & Student Dashboard) -->
+<div id="team-enroll-modal" role="dialog" aria-modal="true" aria-labelledby="team-enroll-title" class="fixed inset-0 z-50 hidden items-center justify-center bg-[#242424]/50 backdrop-blur-[2px] p-4">
+  <div class="w-full max-w-lg rounded-xl surface-elevated overflow-hidden max-h-[90vh] flex flex-col">
+    <div class="editorial-rule-stripe shrink-0"></div>
+    <div class="p-6 overflow-y-auto">
+      <div class="flex items-start justify-between gap-4 pb-4 border-b border-[#E6E3DC]">
+        <div>
+
+          <h3 id="team-enroll-title" class="font-display text-3xl font-bold text-[#242424] mt-0.5">Choose a team</h3>
+          <p id="team-enroll-subtitle" class="text-xs text-[#858585] mt-1"></p>
+        </div>
+        <button type="button" data-close-team-enroll class="rounded-lg border border-[#E6E3DC] px-3 py-1.5 text-xs font-semibold text-[#858585] hover:text-[#242424] hover:border-[#242424] cursor-pointer">Close</button>
+      </div>
+
+      <form id="team-enroll-form" class="mt-5 space-y-4">
+        <input type="hidden" name="postId" id="team-enroll-post-id" />
+        <div id="team-enroll-list" class="space-y-2.5"></div>
+        <p id="team-enroll-error" class="hidden text-xs font-medium text-rose-600"></p>
+        <div class="pt-4 border-t border-[#E6E3DC] flex items-center justify-end gap-3">
+          <button type="button" data-close-team-enroll class="rounded-lg border border-[#E6E3DC] bg-white px-4 py-2 text-xs font-semibold text-[#242424] hover:border-[#242424] min-h-[40px] cursor-pointer">Cancel</button>
+          <button type="submit" id="team-enroll-submit" class="rounded-lg bg-[#3157E8] px-5 py-2 text-xs font-semibold text-white hover:bg-[#2446C8] disabled:opacity-50 disabled:cursor-not-allowed min-h-[40px] cursor-pointer">
+            Submit application
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<%# 1. Bundled Firebase Auth + Real-Time Firestore DB + Live DOM Renderer (src/client/*) %>
+<script src="/js/firebase-auth.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1' %>"></script>
+<%# 2. Interactive DOM controller: modals, filters, team builder, and form handlers %>
+<script src="/js/app.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1' %>"></script>
+</body>
+</html>
+

@@ -1,0 +1,35 @@
+<%#
+  ============================================================================
+  FILE SUMMARY: /views/partials/head.ejs
+  ============================================================================
+  1. File Name & Purpose: /views/partials/head.ejs — Shared HTML <head> partial.
+  2. Responsibilities: Opens <!DOCTYPE html>, sets viewport/SEO metadata, loads
+     local web fonts, and
+     attaches the compiled Tailwind stylesheet `/css/styles.css`.
+  3. Important Variables: `pageTitle` (passed from controllers), `assetVersion`
+     (cache-busting query string passed via `app.locals` in `server.js`).
+  4. Connected Files: Included at line 1 of EVERY page EJS template in `/views/`.
+  5. Data Flow: Receives controller `res.render()` variables -> outputs opening HTML.
+  6. Position in Flow: First template rendered on every server-side HTML page.
+  7. Simple Beginner Explanation: Instead of repeating the <head> tags, fonts,
+     and CSS link in 11 different HTML files, every page includes this file once.
+  ============================================================================
+%>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <%# Dynamic browser tab title provided by each Express controller %>
+  <script src="/js/theme.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1' %>"></script>
+  <title><%= pageTitle %></title>
+  <meta name="description" content="Track — College Sports Management and Performance Tracking System" />
+  <meta property="og:title" content="<%= pageTitle %>" />
+  <meta property="og:description" content="Track — College Sports Management and Performance Tracking System" />
+  <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/fonts/barlow-condensed-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <%# Cache-busted link to compiled Tailwind v4 CSS (/public/css/styles.css) %>
+  <link rel="stylesheet" href="/css/styles.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1' %>" />
+</head>
+<body class="bg-[#FAF9F6] text-[#242424] antialiased selection:bg-[#3157E8]/15 selection:text-[#242424]">
+

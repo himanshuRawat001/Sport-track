@@ -1,0 +1,48 @@
+<%#
+  ============================================================================
+  FILE SUMMARY: /views/admin/event-details.ejs
+  ============================================================================
+  1. File Name & Purpose: /views/admin/event-details.ejs — Single Event
+     Operations, Roster/Team Management & Result Finalization Page
+     (`GET /admin/events/:id`).
+  2. Responsibilities:
+     - Passes `data-event-id` (server variable `eventId`) to `/src/client/live-render.ts`
+       (`renderAdminEventDetails`), which dynamically renders event controls,
+       status switches, team capacity cards, participant roster, remove-participant
+       buttons, and the one-time `#finalize-results-form` points award workflow.
+     - Renders `#admin-student-detail-modal` to inspect any enrolled student's
+       profile, sports, and previous match scores (`openStudentDetailPanel` in `app.js`).
+  3. Important DOM IDs: `[data-admin-event-details-page]`, `#admin-event-details-root`,
+     `#admin-student-detail-modal`, `#student-detail-body`.
+  4. Connected Files:
+     - Rendered by: `/controllers/admin/adminController.js` (`getAdminEventDetails`).
+     - Hydrated by: `/src/client/live-render.ts` (`renderAdminEventDetails`).
+     - Interactive controls handled by: `/public/js/app.js` -> `window.TrackDB`.
+     - Includes: `admin-event-form-modal`, `workspace-shell-start/end`, `modal-and-toast`.
+  5. Data Flow: URL `:id` -> controller passes `eventId` -> `live-render.ts`
+     streams `/posts/{eventId}`, `/teams`, `/enrollments`, `/performanceHistory`.
+  6. Position in Flow: Deep-dive event management & points-award page for admins.
+  7. Simple Beginner Explanation: Clicking an event card on the Admin Dashboard
+     opens this page, where admins see who registered, remove participants, mark
+     an event Finished, and award 1.0 base + 0.5 bonus points.
+  ============================================================================
+%>
+<%- include('../partials/head') %>
+<%- include('../partials/workspace-shell-start') %>
+
+<section data-admin-event-details-page data-event-id="<%= eventId %>" class="space-y-8">
+  <%# Replaced live by renderAdminEventDetails() in src/client/live-render.ts %>
+  <!-- Dynamic Live Event Details Container (Hydrated from Firestore) -->
+  <div id="admin-event-details-root" class="space-y-7">
+    <div class="surface-card rounded-2xl p-8 text-sm text-[#858585]">
+      Loading students…
+    </div>
+  </div>
+</section>
+
+<%- include('../partials/student-details') %>
+<%- include('../partials/admin-event-form-modal') %>
+<%- include('../partials/admin-score-modal') %>
+
+<%- include('../partials/workspace-shell-end') %>
+<%- include('../partials/modal-and-toast') %>

@@ -1,0 +1,37 @@
+<div id="admin-result-modal" role="dialog" aria-modal="true" aria-labelledby="result-modal-title" class="fixed inset-0 z-50 hidden items-center justify-center bg-[#242424]/50 backdrop-blur-[2px] p-4">
+  <div class="w-full max-w-md rounded-xl surface-elevated overflow-hidden">
+    <div class="editorial-rule-stripe"></div>
+    <div class="p-6">
+      <div class="flex items-center justify-between pb-4 border-b border-[#E6E3DC]">
+        <h3 id="result-modal-title" class="font-display text-3xl font-bold text-[#242424]">Record Match Score</h3>
+        <button type="button" data-close-result-modal class="rounded-lg border border-[#E6E3DC] px-3 py-1.5 text-xs font-semibold text-[#858585] hover:text-[#242424] hover:border-[#242424] cursor-pointer">Close</button>
+      </div>
+      <form id="admin-result-form" class="mt-5 space-y-4">
+        <input type="hidden" id="res-match-id" name="matchId" />
+        <p id="res-match-label" class="text-sm font-semibold text-[#3157E8]"></p>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label id="res-home-label" for="res-home-score" class="block text-xs font-semibold text-[#242424] mb-1.5">Team A score</label>
+            <input id="res-home-score" name="homeScore" type="number" min="0" required class="w-full rounded-lg border border-[#E6E3DC] bg-white px-3 py-2 text-sm font-mono text-[#242424] tabular-nums focus:border-[#3157E8] focus:outline-none" />
+          </div>
+          <div>
+            <label id="res-away-label" for="res-away-score" class="block text-xs font-semibold text-[#242424] mb-1.5">Team B score</label>
+            <input id="res-away-score" name="awayScore" type="number" min="0" required class="w-full rounded-lg border border-[#E6E3DC] bg-white px-3 py-2 text-sm font-mono text-[#242424] tabular-nums focus:border-[#3157E8] focus:outline-none" />
+          </div>
+        </div>
+        <div>
+          <label for="res-mvp" class="block text-xs font-semibold text-[#242424] mb-1.5">Best Performer / MVP</label>
+          <input id="res-mvp" name="mvp" type="text" required maxlength="120" placeholder="Player name" class="w-full rounded-lg border border-[#E6E3DC] bg-white px-3 py-2 text-sm text-[#242424] placeholder:text-[#858585]/70 focus:border-[#3157E8] focus:outline-none" />
+        </div>
+        <div>
+          <label for="res-notes" class="block text-xs font-semibold text-[#242424] mb-1.5">Notes (optional)</label>
+          <textarea id="res-notes" name="notes" rows="2" maxlength="600" placeholder="Short match note" class="w-full rounded-lg border border-[#E6E3DC] bg-white px-3 py-2 text-sm text-[#242424] placeholder:text-[#858585]/70 focus:border-[#3157E8] focus:outline-none"></textarea>
+        </div>
+        <div class="pt-3 border-t border-[#E6E3DC] flex items-center justify-end gap-3">
+          <button type="button" data-close-result-modal class="rounded-lg border border-[#E6E3DC] bg-white px-4 py-2 text-xs font-semibold text-[#242424] hover:border-[#242424] min-h-[40px] cursor-pointer">Cancel</button>
+          <button type="submit" class="rounded-lg bg-[#3157E8] px-5 py-2 text-xs font-semibold text-white hover:bg-[#2446C8] min-h-[40px] cursor-pointer">Save Score</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>

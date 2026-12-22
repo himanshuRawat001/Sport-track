@@ -1,0 +1,150 @@
+<%#
+  ============================================================================
+  FILE SUMMARY: /views/home/index.ejs
+  ============================================================================
+  1. File Name & Purpose: /views/home/index.ejs — Public Editorial Home Page (`/`).
+  2. Responsibilities:
+     - Renders the Swiss/Editorial hero masthead, featured story, KPI bar,
+       editorial feature strip, searchable/filterable campus events feed,
+       and Event Detail modal (`#home-event-detail-modal`).
+  3. Important DOM Hydration IDs & Data Attributes:
+     - `#home-kpi-events`, `#home-kpi-sports`, `#home-kpi-matches`, `#hero-featured-event`,
+       `#home-posts-list` — dynamically populated live from Firestore by
+       `/src/client/live-render.ts` (`renderHomePage`).
+     - `[data-home-event-category]` & `#home-events-search` — client-side
+       filtering handled in `/public/js/app.js` (`filterHomeEvents`).
+     - `[data-view-event-detail]` — opens `#home-event-detail-modal` in `app.js`.
+  4. Connected Files:
+     - Rendered by: `/controllers/home/homeController.js` (`getHome`).
+     - Includes partials: `head`, `public-header`, `footer`, `modal-and-toast`.
+     - Hydrated by: `/src/client/live-render.ts` & `/public/js/app.js`.
+  5. Data Flow (In & Out):
+     - Server passes `authUser`, `heroImage`, `featuredEvent`, `posts` -> renders
+       initial shell -> browser subscribes to Firestore `/posts`, `/sports`,
+       `/matches` and renders live event cards immediately.
+  6. Position in Flow: Main landing entry point (`GET /`) visible to everyone.
+  7. Simple Beginner Explanation: The homepage visitors see first. The server
+     delivers the magazine layout fast, then browser JavaScript streams live
+     events, teams, and enrollment buttons from Firestore.
+  ============================================================================
+%>
+<%- include('../partials/head') %>
+<%- include('../partials/public-header') %>
+
+<%
+  const homeIsLoggedIn = Boolean(typeof authUser !== 'undefined' && authUser);
+  const studentMode = homeIsLoggedIn && authUser.role === "student";
+  const feat = featuredEvent || posts[0] || null;
+  const featSched = feat ? [feat.eventDate, feat.eventTime].filter(Boolean).join(' · ') : '';
+%>
+
+<main>
+  <% if (studentMode) { %>
+    <section class="mx-auto max-w-3xl px-6 py-16">
+      <h1 class="text-3xl font-bold">College Sports</h1>
+      <div class="sport-tabs mt-6"><a href="/student" aria-current="page">My dashboard</a><a href="/sports">Sports &amp; Events</a></div>
+    </section>
+  <% } else { %>
+  <!-- Editorial Magazine Cover Hero -->
+  <section class="cover border-b border-[#E6E3DC]">
+    <div class="mx-auto max-w-[1360px] px-6 py-10 lg:py-14">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
+        <!-- Left 7 Columns: Oversized Editorial Masthead -->
+        <div class="cover-copy lg:col-span-7 flex flex-col justify-between py-2">
+          <div>
+            <h1 class="font-display font-extrabold tracking-tight text-[#242424] text-balance leading-[0.94]">
+              College Sports<br /><em>and Events.</em>
+            </h1>
+            <p class="mt-6 text-base sm:text-lg text-[#858585] leading-relaxed max-w-xl">
+              Find inter-department matches, check eligibility and apply for sports events.
+            </p>
+
+            <div class="mt-8 flex flex-wrap items-center gap-3.5">
+              <a href="#events" class="inline-flex items-center justify-center rounded-lg bg-[#3157E8] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#2446C8] whitespace-nowrap shrink-0 min-h-[46px]">
+                Explore Events
+              </a>
+              <% if (homeIsLoggedIn) { %>
+                <a href="<%= authUser.portal === 'admin' && authUser.role === 'admin' ? '/admin' : '/student' %>" class="inline-flex items-center justify-center rounded-lg border border-[#242424] bg-white px-6 py-3 text-sm font-semibold text-[#242424] transition-colors hover:bg-[#242424] hover:text-white whitespace-nowrap shrink-0 min-h-[46px]">
+                  <%= authUser.portal === 'admin' && authUser.role === 'admin' ? 'Admin Dashboard' : 'Student Dashboard' %>
+                </a>
+              <% } else { %>
+                <a href="/login?next=/" class="inline-flex items-center justify-center rounded-lg border border-[#242424] bg-white px-6 py-3 text-sm font-semibold text-[#242424] transition-colors hover:bg-[#242424] hover:text-white whitespace-nowrap shrink-0 min-h-[46px]">
+                  Login or Register
+                </a>
+              <% } %>
+            </div>
+          </div>
+
+          <!-- Swiss Editorial Index Bar -->
+          <div class="cover-counts mt-10 pt-6 border-t border-[#E6E3DC] grid grid-cols-3 gap-6">
+            <div>
+              <p class="text-xs font-medium text-[#858585]">Active Events</p>
+              <p id="home-kpi-events" class="font-display text-3xl sm:text-4xl font-bold text-[#242424] mt-1 tabular-nums">—</p>
+            </div>
+            <div>
+              <p class="text-xs font-medium text-[#858585]">Campus Sports</p>
+              <p id="home-kpi-sports" class="font-display text-3xl sm:text-4xl font-bold text-[#3157E8] mt-1 tabular-nums">—</p>
+            </div>
+            <div>
+              <p class="text-xs font-medium text-[#858585]">Scheduled Matches</p>
+              <p id="home-kpi-matches" class="font-display text-3xl sm:text-4xl font-bold text-[#FF7849] mt-1 tabular-nums">—</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right 5 Columns: Full-Height Sunlit Editorial Photograph & Featured Event -->
+        <div class="cover-photo lg:col-span-5">
+          <div class="relative h-full min-h-[360px] lg:min-h-[470px] overflow-hidden rounded-xl border border-[#E6E3DC] editorial-photo-fallback">
+            <img
+              src="/src/assets/images/editorial_sprint_community_1795417140883.jpg"
+              alt="Sprinters starting a race on an outdoor track"
+              referrerpolicy="no-referrer"
+              class="h-full w-full object-cover"
+            />
+            <div class="absolute inset-0 bg-gradient-to-t from-[#1A1A1A]/90 via-[#1A1A1A]/35 to-transparent"></div>
+            <div id="hero-featured-event" class="absolute bottom-0 inset-x-0 p-6 sm:p-7">
+              <% if (feat) { %>
+                <p class="text-xs font-semibold text-[#FF7849]">
+                  <span>Featured event</span>
+                  <span aria-hidden="true" class="text-white/50"> · </span>
+                  <span class="text-white/90"><%= feat.sportName || feat.category %></span>
+                </p>
+                <h2 class="font-display text-3xl sm:text-4xl font-bold text-white mt-1.5 text-balance leading-none">
+                  <%= feat.title %>
+                </h2>
+                <p class="text-xs sm:text-sm text-white/80 mt-2.5 tabular-nums">
+                  <%= [featSched, feat.place, feat.prize].filter(Boolean).join(' · ') || 'See full event schedule below.' %>
+                </p>
+                <div class="mt-5 flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    data-view-event-detail="<%= feat.id %>"
+                    class="rounded-lg bg-white px-4 py-2 text-xs font-semibold text-[#242424] hover:bg-[#E8E3FA] transition-colors whitespace-nowrap shrink-0 min-h-[40px] cursor-pointer"
+                  >
+                    View details
+                  </button>
+                  <a href="#events" class="rounded-lg border border-white/40 bg-[#242424]/50 px-4 py-2 text-xs font-semibold text-white hover:bg-[#242424]/75 transition-colors whitespace-nowrap shrink-0 min-h-[40px] inline-flex items-center">
+                    All Events ↓
+                  </a>
+                </div>
+              <% } else { %>
+
+                <h2 class="font-display text-3xl sm:text-4xl font-bold text-white mt-1.5 leading-none">
+                  College Sports
+                </h2>
+                <p class="text-xs sm:text-sm text-white/85 mt-2 leading-relaxed">
+                  New events and matches will appear here.
+                </p>
+              <% } %>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <%- include('../partials/events-feed', {homeIsLoggedIn}) %>
+  <% } %>
+</main>
+<%- include('../partials/footer') %>
+<%- include('../partials/modal-and-toast') %>

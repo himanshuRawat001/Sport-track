@@ -1,0 +1,472 @@
+<%#
+  ============================================================================
+  FILE SUMMARY: /views/auth/login.ejs
+  ============================================================================
+  1. File Name & Purpose: /views/auth/login.ejs — Unified Student & Admin
+     Authentication Page (`GET /login`).
+  2. Responsibilities:
+     - Renders tabbed Student vs. Admin sign-in/sign-up panels (`#tab-heading-student`,
+       `#tab-heading-admin`) with Google OAuth buttons and Email+Password forms.
+     - Includes inline Forgot Password (`#auth-forgot-panel`) and Email Verification
+       (`#auth-verify-panel`) views controlled dynamically without page reloads.
+     - Passes server query hints (`data-initial-role`, `data-next-url`) to
+       `/src/client/auth.ts` (`initLoginPage`).
+  3. Important DOM IDs: `#track-login-page`, `#google-student-btn`, `#student-email-form`,
+     `#google-admin-btn`, `#admin-email-form`, `#auth-forgot-panel`, `#auth-verify-panel`.
+  4. Connected Files:
+     - Rendered by: `/controllers/auth/authController.js` (`getLogin`).
+     - Behavior wired by: `/src/client/auth.ts` (bundled into `/public/js/firebase-auth.js`).
+     - Calls backend session endpoint `POST /api/auth/session` after Firebase sign-in.
+  5. Data Flow:
+     - Controller passes `requestedRole` & `nextUrl` -> user authenticates with
+       Firebase Auth -> `auth.ts` checks `/admins/{uid}`, creates `/users/{uid}`,
+       sets server `track_session` cookie, and redirects to Student/Admin dashboard.
+  6. Position in Flow: Authentication gateway for both Student and Admin portals.
+  7. Simple Beginner Explanation: The single login page for everyone. Clicking
+     "Student" or "Admin" switches tabs, and `auth.ts` handles Google login,
+     password strength, email verification, and role checks behind the scenes.
+  ============================================================================
+%>
+<%- include('../partials/head') %>
+<%- include('../partials/public-header') %>
+
+<%
+  const isAdminInitial = requestedRole === 'admin';
+%>
+
+<%# `data-initial-role` & `data-next-url` are read by initLoginPage() in src/client/auth.ts %>
+<div id="track-login-page" data-initial-role="<%= requestedRole %>" data-next-url="<%= nextUrl %>" class="min-h-[calc(100vh-69px)] bg-[#FAF9F6] flex flex-col">
+  <main class="flex-1 mx-auto w-full max-w-[1360px] px-6 py-10 lg:py-14 flex items-center">
+    <div class="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
+      <!-- Left Editorial Visual Column (Desktop) -->
+      <aside class="hidden lg:flex lg:col-span-5 flex-col justify-between rounded-xl overflow-hidden border border-[#E6E3DC] bg-white">
+        <div class="relative flex-1 min-h-[360px] editorial-photo-fallback">
+          <img
+            src="/src/assets/images/editorial_basketball_feature_1795417141074.jpg"
+            alt="A basketball player going for a layup"
+            referrerpolicy="no-referrer"
+            class="h-full w-full object-cover"
+          />
+          <div class="absolute inset-0 bg-gradient-to-t from-[#1A1A1A]/85 via-[#1A1A1A]/25 to-transparent"></div>
+          <div class="absolute bottom-0 inset-x-0 p-7 text-white">
+
+            <h2 class="font-display text-4xl font-extrabold mt-1.5 leading-[0.98] text-balance">
+              College Sports<span class="text-[#FF7849]">.</span>
+            </h2>
+          </div>
+        </div>
+        </aside>
+
+      <!-- Right Authentication Column -->
+      <div class="lg:col-span-7 flex flex-col justify-center">
+        <div class="mx-auto w-full max-w-[540px]">
+          <div id="login-active-session" class="hidden mb-5 rounded-xl border border-[#E6E3DC] bg-white px-4 py-3 text-sm">
+            <div class="flex items-center justify-between gap-3">
+              <a id="active-session-student-link" href="/student" class="hidden font-semibold text-[#3157E8]">My dashboard →</a>
+              <a id="active-session-admin-link" href="/admin" class="hidden font-semibold text-[#3157E8]">My dashboard →</a>
+              <button type="button" data-sign-out-btn class="font-semibold text-[#858585] hover:text-[#242424]">Sign out</button>
+            </div>
+          </div>
+          <!-- Shared Inline Error Alert -->
+          <div id="login-error-box" role="alert" class="hidden mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3.5">
+            <div class="flex items-start justify-between gap-3">
+              <p id="login-error-text" class="text-xs sm:text-sm text-rose-800 leading-relaxed"></p>
+              <button type="button" id="login-error-dismiss" aria-label="Dismiss error message" class="shrink-0 rounded px-2 py-1 text-xs font-semibold text-rose-700 hover:text-rose-900 hover:bg-rose-100 transition-colors cursor-pointer">
+                Dismiss
+              </button>
+            </div>
+          </div>
+
+          <!-- Shared Inline Success Notice -->
+          <div id="login-success-box" role="status" aria-live="polite" class="hidden mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3.5">
+            <div class="flex items-start justify-between gap-3">
+              <p id="login-success-text" class="text-xs sm:text-sm text-emerald-800 leading-relaxed"></p>
+              <button type="button" id="login-success-dismiss" aria-label="Dismiss notice" class="shrink-0 rounded px-2 py-1 text-xs font-semibold text-emerald-700 hover:text-emerald-900 hover:bg-emerald-100 transition-colors cursor-pointer">
+                Dismiss
+              </button>
+            </div>
+          </div>
+
+          <!-- VIEW 1: Unified Card with Clickable Student & Admin Tabs -->
+          <div id="auth-unified-card" class="rounded-xl border border-[#E6E3DC] bg-white overflow-hidden shadow-sm">
+            <div class="editorial-rule-stripe"></div>
+            <div role="tablist" aria-label="Account role sections" class="grid grid-cols-2 border-b border-[#E6E3DC]">
+              <button
+                type="button"
+                role="tab"
+                id="tab-heading-student"
+                data-role-tab="student"
+                aria-selected="<%= !isAdminInitial ? 'true' : 'false' %>"
+                aria-controls="panel-student-auth"
+                tabindex="<%= !isAdminInitial ? '0' : '-1' %>"
+                class="group relative flex flex-col items-start justify-center border-r border-[#E6E3DC] px-5 py-4 sm:px-6 sm:py-5 text-left transition-colors cursor-pointer min-h-[68px] border-b-2 -mb-px <%= !isAdminInitial ? 'bg-white text-[#242424] border-b-[#3157E8]' : 'bg-[#FAF9F6] text-[#858585] hover:bg-[#E8E3FA]/50 hover:text-[#242424] border-b-transparent' %>"
+              >
+                <span class="font-display text-2xl sm:text-[28px] font-bold tracking-tight leading-none whitespace-nowrap">
+                  Student
+                </span>
+
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                id="tab-heading-admin"
+                data-role-tab="admin"
+                aria-selected="<%= isAdminInitial ? 'true' : 'false' %>"
+                aria-controls="panel-admin-auth"
+                tabindex="<%= isAdminInitial ? '0' : '-1' %>"
+                class="group relative flex flex-col items-start justify-center px-5 py-4 sm:px-6 sm:py-5 text-left transition-colors cursor-pointer min-h-[68px] border-b-2 -mb-px <%= isAdminInitial ? 'bg-white text-[#242424] border-b-[#3157E8]' : 'bg-[#FAF9F6] text-[#858585] hover:bg-[#E8E3FA]/50 hover:text-[#242424] border-b-transparent' %>"
+              >
+                <span class="font-display text-2xl sm:text-[28px] font-bold tracking-tight leading-none whitespace-nowrap">
+                  Admin
+                </span>
+
+              </button>
+            </div>
+
+            <div class="p-6 sm:p-8">
+              <!-- SECTION 1: STUDENT -->
+              <section id="panel-student-auth" role="tabpanel" aria-labelledby="tab-heading-student" class="<%= !isAdminInitial ? '' : 'hidden' %>">
+                <div class="mb-6">
+                  <h1 id="student-auth-heading" class="font-display text-3xl font-bold text-[#242424] tracking-tight">
+                    Student Sign In
+                  </h1>
+
+                </div>
+
+                <div>
+                  <button
+                    type="button"
+                    id="google-student-btn"
+                    data-default-label="Continue with Google as Student"
+                    class="w-full inline-flex items-center justify-center gap-3 rounded-lg border border-[#E6E3DC] bg-white px-4 py-3 text-sm font-semibold text-[#242424] hover:border-[#242424] hover:bg-[#FAF9F6] transition-colors min-h-[46px] whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    <svg data-google-icon width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" class="shrink-0">
+                      <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
+                      <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
+                      <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
+                      <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
+                    </svg>
+                    <svg data-btn-spinner class="hidden h-4 w-4 animate-spin shrink-0 text-[#242424]" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+                      <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 0 1 8-8V1.5C6.201 1.5 1.5 6.201 1.5 12H4z"></path>
+                    </svg>
+                    <span data-google-label>Continue with Google as Student</span>
+                  </button>
+                </div>
+
+                <div class="relative my-5 flex items-center">
+                  <div class="flex-1 border-t border-[#E6E3DC]"></div>
+                  <span class="px-3 text-xs text-[#858585]">or continue with email</span>
+                  <div class="flex-1 border-t border-[#E6E3DC]"></div>
+                </div>
+
+                <form id="student-email-form" class="space-y-4" novalidate>
+                  <div id="student-fullname-field" class="hidden">
+                    <label for="student-fullname" class="block text-xs font-semibold text-[#242424] mb-1.5">Full name</label>
+                    <input type="text" id="student-fullname" name="fullName" autocomplete="name" maxlength="100" placeholder="Your full name" aria-describedby="student-fullname-error" class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#242424] placeholder:text-[#858585]/70 focus:border-[#3157E8] focus:outline-none min-h-[44px] transition-colors" />
+                    <p id="student-fullname-error" class="hidden mt-1.5 text-xs text-rose-600"></p>
+                  </div>
+
+                  <div>
+                    <label for="student-email" class="block text-xs font-semibold text-[#242424] mb-1.5">Email</label>
+                    <input type="email" id="student-email" name="email" required autocomplete="email" inputmode="email" spellcheck="false" placeholder="you@example.com" aria-describedby="student-email-error" class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#242424] placeholder:text-[#858585]/70 focus:border-[#3157E8] focus:outline-none min-h-[44px] transition-colors" />
+                    <p id="student-email-error" class="hidden mt-1.5 text-xs text-rose-600"></p>
+                  </div>
+
+                  <div>
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                      <label for="student-password" class="block text-xs font-semibold text-[#242424]">Password</label>
+                      <button type="button" id="student-forgot-trigger" class="text-xs font-semibold text-[#3157E8] hover:text-[#2446C8] transition-colors whitespace-nowrap cursor-pointer">Forgot password?</button>
+                    </div>
+                    <div class="relative">
+                      <input type="password" id="student-password" name="password" required minlength="6" autocomplete="current-password" placeholder="Enter your password" aria-describedby="student-password-error student-capslock-hint" class="w-full rounded-lg border border-slate-300 bg-white pl-3.5 pr-24 py-2.5 text-sm text-[#242424] placeholder:text-[#858585]/70 focus:border-[#3157E8] focus:outline-none min-h-[44px] transition-colors" />
+                      <button type="button" id="student-password-toggle" aria-pressed="false" aria-label="Show password" title="Show password" class="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-[#858585] hover:text-[#242424] hover:bg-[#FAF9F6] transition-colors min-h-[34px] whitespace-nowrap cursor-pointer">
+                        <svg data-eye-open width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+                          <circle cx="12" cy="12" r="3" />
+                        </svg>
+                        <svg data-eye-closed width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="hidden">
+                          <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" />
+                          <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" />
+                          <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" />
+                          <path d="m2 2 20 20" />
+                        </svg>
+                        <span data-toggle-text>Show</span>
+                      </button>
+                    </div>
+                    <p id="student-capslock-hint" role="status" class="hidden mt-1.5 text-xs font-medium text-[#FF7849]">Caps Lock is on</p>
+                    <p id="student-password-error" class="hidden mt-1.5 text-xs text-rose-600"></p>
+
+                    <div id="student-strength-wrap" class="hidden mt-2.5 space-y-1.5">
+                      <div class="grid grid-cols-4 gap-1.5" aria-hidden="true">
+                        <div data-strength-bar="1" class="h-1 rounded-full bg-[#E6E3DC] transition-colors"></div>
+                        <div data-strength-bar="2" class="h-1 rounded-full bg-[#E6E3DC] transition-colors"></div>
+                        <div data-strength-bar="3" class="h-1 rounded-full bg-[#E6E3DC] transition-colors"></div>
+                        <div data-strength-bar="4" class="h-1 rounded-full bg-[#E6E3DC] transition-colors"></div>
+                      </div>
+                      <div class="flex items-center justify-between gap-2 text-xs">
+                        <span id="student-strength-label" class="font-medium text-[#858585]">Password strength</span>
+                        <span class="text-[#858585]">Min 6 chars · mix letters &amp; numbers</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div id="student-confirm-field" class="hidden">
+                    <label for="student-confirm-password" class="block text-xs font-semibold text-[#242424] mb-1.5">Confirm password</label>
+                    <div class="relative">
+                      <input type="password" id="student-confirm-password" name="confirmPassword" autocomplete="new-password" placeholder="Re-enter your password" aria-describedby="student-confirm-error" class="w-full rounded-lg border border-slate-300 bg-white pl-3.5 pr-24 py-2.5 text-sm text-[#242424] placeholder:text-[#858585]/70 focus:border-[#3157E8] focus:outline-none min-h-[44px] transition-colors" />
+                      <button type="button" id="student-confirm-toggle" aria-pressed="false" aria-label="Show confirm password" title="Show confirm password" class="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-[#858585] hover:text-[#242424] hover:bg-[#FAF9F6] transition-colors min-h-[34px] whitespace-nowrap cursor-pointer">
+                        <svg data-eye-open width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+                          <circle cx="12" cy="12" r="3" />
+                        </svg>
+                        <svg data-eye-closed width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="hidden">
+                          <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" />
+                          <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" />
+                          <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" />
+                          <path d="m2 2 20 20" />
+                        </svg>
+                        <span data-toggle-text>Show</span>
+                      </button>
+                    </div>
+                    <p id="student-confirm-error" class="hidden mt-1.5 text-xs"></p>
+                  </div>
+
+                  <div id="student-remember-wrap" class="flex items-center justify-between gap-2 pt-0.5">
+                    <label for="student-remember" class="inline-flex items-center gap-2.5 text-xs text-[#858585] cursor-pointer select-none">
+                      <input type="checkbox" id="student-remember" checked class="h-4 w-4 rounded border border-[#E6E3DC] bg-white accent-[#3157E8] cursor-pointer" />
+                      <span>Keep me signed in on this device</span>
+                    </label>
+                  </div>
+
+                  <button type="submit" id="student-submit-btn" data-default-label="Sign in as Student" class="w-full inline-flex items-center justify-center gap-2.5 rounded-lg bg-[#3157E8] px-4 py-3 text-sm font-semibold text-white hover:bg-[#2446C8] transition-colors min-h-[46px] whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer">
+                    <svg data-btn-spinner class="hidden h-4 w-4 animate-spin shrink-0 text-white" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+                      <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 0 1 8-8V1.5C6.201 1.5 1.5 6.201 1.5 12H4z"></path>
+                    </svg>
+                    <span data-submit-label>Sign in as Student</span>
+                  </button>
+                </form>
+
+                <div class="mt-6 pt-5 border-t border-[#E6E3DC] flex items-center justify-center gap-1.5 text-xs text-[#858585]">
+                  <span id="student-mode-prompt">Don't have a student account?</span>
+                  <button type="button" id="student-mode-toggle" class="font-semibold text-[#3157E8] hover:text-[#2446C8] transition-colors whitespace-nowrap cursor-pointer">Create one</button>
+                </div>
+              </section>
+
+              <!-- SECTION 2: ADMIN -->
+              <section id="panel-admin-auth" role="tabpanel" aria-labelledby="tab-heading-admin" class="<%= isAdminInitial ? '' : 'hidden' %>">
+                <div class="mb-6">
+                  <h1 id="admin-auth-heading" class="font-display text-3xl font-bold text-[#242424] tracking-tight">
+                    Admin Sign In
+                  </h1>
+
+                </div>
+
+                <div>
+                  <button
+                    type="button"
+                    id="google-admin-btn"
+                    data-default-label="Continue with Google as Admin"
+                    class="w-full inline-flex items-center justify-center gap-3 rounded-lg border border-[#E6E3DC] bg-white px-4 py-3 text-sm font-semibold text-[#242424] hover:border-[#242424] hover:bg-[#FAF9F6] transition-colors min-h-[46px] whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    <svg data-google-icon width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" class="shrink-0">
+                      <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
+                      <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
+                      <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
+                      <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
+                    </svg>
+                    <svg data-btn-spinner class="hidden h-4 w-4 animate-spin shrink-0 text-[#242424]" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+                      <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 0 1 8-8V1.5C6.201 1.5 1.5 6.201 1.5 12H4z"></path>
+                    </svg>
+                    <span data-google-label>Continue with Google as Admin</span>
+                  </button>
+                </div>
+
+                <div class="relative my-5 flex items-center">
+                  <div class="flex-1 border-t border-[#E6E3DC]"></div>
+                  <span class="px-3 text-xs text-[#858585]">or continue with email</span>
+                  <div class="flex-1 border-t border-[#E6E3DC]"></div>
+                </div>
+
+                <form id="admin-email-form" class="space-y-4" novalidate>
+                  <div id="admin-fullname-field" class="hidden">
+                    <label for="admin-fullname" class="block text-xs font-semibold text-[#242424] mb-1.5">Full name</label>
+                    <input type="text" id="admin-fullname" name="fullName" autocomplete="name" maxlength="100" placeholder="Your full name" aria-describedby="admin-fullname-error" class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#242424] placeholder:text-[#858585]/70 focus:border-[#3157E8] focus:outline-none min-h-[44px] transition-colors" />
+                    <p id="admin-fullname-error" class="hidden mt-1.5 text-xs text-rose-600"></p>
+                  </div>
+
+                  <div>
+                    <label for="admin-email" class="block text-xs font-semibold text-[#242424] mb-1.5">Admin email</label>
+                    <input type="email" id="admin-email" name="email" required autocomplete="email" inputmode="email" spellcheck="false" placeholder="admin@example.com" aria-describedby="admin-email-error" class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#242424] placeholder:text-[#858585]/70 focus:border-[#3157E8] focus:outline-none min-h-[44px] transition-colors" />
+                    <p id="admin-email-error" class="hidden mt-1.5 text-xs text-rose-600"></p>
+                  </div>
+
+                  <div>
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                      <label for="admin-password" class="block text-xs font-semibold text-[#242424]">Password</label>
+                      <button type="button" id="admin-forgot-trigger" class="text-xs font-semibold text-[#3157E8] hover:text-[#2446C8] transition-colors whitespace-nowrap cursor-pointer">Forgot password?</button>
+                    </div>
+                    <div class="relative">
+                      <input type="password" id="admin-password" name="password" required minlength="6" autocomplete="current-password" placeholder="Enter your password" aria-describedby="admin-password-error admin-capslock-hint" class="w-full rounded-lg border border-slate-300 bg-white pl-3.5 pr-24 py-2.5 text-sm text-[#242424] placeholder:text-[#858585]/70 focus:border-[#3157E8] focus:outline-none min-h-[44px] transition-colors" />
+                      <button type="button" id="admin-password-toggle" aria-pressed="false" aria-label="Show password" title="Show password" class="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-[#858585] hover:text-[#242424] hover:bg-[#FAF9F6] transition-colors min-h-[34px] whitespace-nowrap cursor-pointer">
+                        <svg data-eye-open width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+                          <circle cx="12" cy="12" r="3" />
+                        </svg>
+                        <svg data-eye-closed width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="hidden">
+                          <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" />
+                          <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" />
+                          <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" />
+                          <path d="m2 2 20 20" />
+                        </svg>
+                        <span data-toggle-text>Show</span>
+                      </button>
+                    </div>
+                    <p id="admin-capslock-hint" role="status" class="hidden mt-1.5 text-xs font-medium text-[#FF7849]">Caps Lock is on</p>
+                    <p id="admin-password-error" class="hidden mt-1.5 text-xs text-rose-600"></p>
+
+                    <div id="admin-strength-wrap" class="hidden mt-2.5 space-y-1.5">
+                      <div class="grid grid-cols-4 gap-1.5" aria-hidden="true">
+                        <div data-strength-bar="1" class="h-1 rounded-full bg-[#E6E3DC] transition-colors"></div>
+                        <div data-strength-bar="2" class="h-1 rounded-full bg-[#E6E3DC] transition-colors"></div>
+                        <div data-strength-bar="3" class="h-1 rounded-full bg-[#E6E3DC] transition-colors"></div>
+                        <div data-strength-bar="4" class="h-1 rounded-full bg-[#E6E3DC] transition-colors"></div>
+                      </div>
+                      <div class="flex items-center justify-between gap-2 text-xs">
+                        <span id="admin-strength-label" class="font-medium text-[#858585]">Password strength</span>
+                        <span class="text-[#858585]">Min 6 chars · mix letters &amp; numbers</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div id="admin-confirm-field" class="hidden">
+                    <label for="admin-confirm-password" class="block text-xs font-semibold text-[#242424] mb-1.5">Confirm password</label>
+                    <div class="relative">
+                      <input type="password" id="admin-confirm-password" name="confirmPassword" autocomplete="new-password" placeholder="Re-enter your password" aria-describedby="admin-confirm-error" class="w-full rounded-lg border border-slate-300 bg-white pl-3.5 pr-24 py-2.5 text-sm text-[#242424] placeholder:text-[#858585]/70 focus:border-[#3157E8] focus:outline-none min-h-[44px] transition-colors" />
+                      <button type="button" id="admin-confirm-toggle" aria-pressed="false" aria-label="Show confirm password" title="Show confirm password" class="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-[#858585] hover:text-[#242424] hover:bg-[#FAF9F6] transition-colors min-h-[34px] whitespace-nowrap cursor-pointer">
+                        <svg data-eye-open width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+                          <circle cx="12" cy="12" r="3" />
+                        </svg>
+                        <svg data-eye-closed width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="hidden">
+                          <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" />
+                          <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" />
+                          <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" />
+                          <path d="m2 2 20 20" />
+                        </svg>
+                        <span data-toggle-text>Show</span>
+                      </button>
+                    </div>
+                    <p id="admin-confirm-error" class="hidden mt-1.5 text-xs"></p>
+                  </div>
+
+                  <div id="admin-remember-wrap" class="flex items-center justify-between gap-2 pt-0.5">
+                    <label for="admin-remember" class="inline-flex items-center gap-2.5 text-xs text-[#858585] cursor-pointer select-none">
+                      <input type="checkbox" id="admin-remember" checked class="h-4 w-4 rounded border border-[#E6E3DC] bg-white accent-[#3157E8] cursor-pointer" />
+                      <span>Keep me signed in on this device</span>
+                    </label>
+                  </div>
+
+                  <p class="text-xs text-[#858585] leading-relaxed">
+                    Any verified email can sign in or create an admin account here.
+                  </p>
+
+                  <button type="submit" id="admin-submit-btn" data-default-label="Sign in as Admin" class="w-full inline-flex items-center justify-center gap-2.5 rounded-lg bg-[#3157E8] px-4 py-3 text-sm font-semibold text-white hover:bg-[#2446C8] transition-colors min-h-[46px] whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer">
+                    <svg data-btn-spinner class="hidden h-4 w-4 animate-spin shrink-0 text-white" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+                      <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 0 1 8-8V1.5C6.201 1.5 1.5 6.201 1.5 12H4z"></path>
+                    </svg>
+                    <span data-submit-label>Sign in as Admin</span>
+                  </button>
+                </form>
+
+                <div class="mt-6 pt-5 border-t border-[#E6E3DC] flex items-center justify-center gap-1.5 text-xs text-[#858585]">
+                  <span id="admin-mode-prompt">Need a department email login?</span>
+                  <button type="button" id="admin-mode-toggle" class="font-semibold text-[#3157E8] hover:text-[#2446C8] transition-colors whitespace-nowrap cursor-pointer">Create one</button>
+                </div>
+              </section>
+            </div>
+          </div>
+
+          <%# VIEW 2: Inline password reset panel toggled by #student-forgot-trigger / #admin-forgot-trigger %>
+          <!-- VIEW 2: Inline Forgot Password Panel -->
+          <div id="auth-forgot-panel" class="hidden rounded-xl border border-[#E6E3DC] bg-white overflow-hidden shadow-sm">
+            <div class="editorial-rule-stripe"></div>
+            <div class="p-6 sm:p-8">
+              <div>
+                <h2 class="font-display text-3xl font-bold text-[#242424] tracking-tight">Reset your password</h2>
+                <p class="mt-1.5 text-sm text-[#858585] leading-relaxed">
+                  Enter your email address and we will send a password reset link to your inbox.
+                </p>
+              </div>
+
+              <form id="forgot-password-form" class="mt-5 space-y-4" novalidate>
+                <div>
+                  <label for="forgot-email" class="block text-xs font-semibold text-[#242424] mb-1.5">Email address</label>
+                  <input type="email" id="forgot-email" required autocomplete="email" inputmode="email" spellcheck="false" placeholder="you@college.edu or outlook.com" class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#242424] placeholder:text-[#858585]/70 focus:border-[#3157E8] focus:outline-none min-h-[44px]" />
+                </div>
+
+                <button type="submit" id="forgot-submit-btn" class="w-full inline-flex items-center justify-center gap-2.5 rounded-lg bg-[#3157E8] px-4 py-3 text-sm font-semibold text-white hover:bg-[#2446C8] transition-colors min-h-[46px] whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer">
+                  <svg data-btn-spinner class="hidden h-4 w-4 animate-spin shrink-0 text-white" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+                    <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 0 1 8-8V1.5C6.201 1.5 1.5 6.201 1.5 12H4z"></path>
+                  </svg>
+                  <span data-btn-label>Send reset link</span>
+                </button>
+
+                <button type="button" id="forgot-back-btn" class="w-full inline-flex items-center justify-center rounded-lg border border-[#E6E3DC] bg-white px-4 py-2.5 text-xs font-semibold text-[#242424] hover:border-[#242424] transition-colors min-h-[44px] whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer">
+                  Back to sign in
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <%# VIEW 3: Shown after email signup or unverified email sign-in until user verifies inbox link %>
+          <!-- VIEW 3: Inline Email Verification Panel -->
+          <div id="auth-verify-panel" class="hidden rounded-xl border border-[#E6E3DC] bg-white overflow-hidden shadow-sm">
+            <div class="editorial-rule-stripe"></div>
+            <div class="p-6 sm:p-8">
+              <div>
+                <h2 class="font-display text-3xl font-bold text-[#242424] tracking-tight">Verify your email</h2>
+                <p class="mt-1.5 text-sm text-[#858585] leading-relaxed">
+                  We sent a verification link to <strong id="verify-email-address" class="text-[#242424] font-semibold"></strong>. Open the email and click the link, then continue below.
+                </p>
+              </div>
+
+              <div class="mt-6 space-y-3">
+                <button type="button" id="verify-continue-btn" class="w-full inline-flex items-center justify-center gap-2.5 rounded-lg bg-[#3157E8] px-4 py-3 text-sm font-semibold text-white hover:bg-[#2446C8] transition-colors min-h-[46px] whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer">
+                  <svg data-btn-spinner class="hidden h-4 w-4 animate-spin shrink-0 text-white" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+                    <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 0 1 8-8V1.5C6.201 1.5 1.5 6.201 1.5 12H4z"></path>
+                  </svg>
+                  <span data-btn-label>I've verified my email — Continue</span>
+                </button>
+
+                <button type="button" id="verify-resend-btn" class="w-full inline-flex items-center justify-center gap-2.5 rounded-lg border border-[#E6E3DC] bg-white px-4 py-2.5 text-xs font-semibold text-[#242424] hover:border-[#242424] transition-colors min-h-[44px] whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer">
+                  <svg data-btn-spinner class="hidden h-4 w-4 animate-spin shrink-0 text-[#242424]" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+                    <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 0 1 8-8V1.5C6.201 1.5 1.5 6.201 1.5 12H4z"></path>
+                  </svg>
+                  <span data-btn-label>Resend verification email</span>
+                </button>
+
+                <button type="button" id="verify-switch-btn" class="w-full inline-flex items-center justify-center px-4 py-2 text-xs font-medium text-[#858585] hover:text-[#242424] transition-colors min-h-[40px] whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer">
+                  Use a different email
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <p class="mt-6 text-center text-xs text-[#858585]">
+            You can browse campus sports events without signing in.
+          </p>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<%- include('../partials/modal-and-toast') %>

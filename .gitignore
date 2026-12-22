@@ -1,0 +1,41 @@
+# ============================================================================
+# FILE SUMMARY: /.gitignore
+# ============================================================================
+# 1. File Name & Purpose: /.gitignore — Tells Git which files/folders NOT to track
+#    or upload to GitHub.
+# 2. Responsibilities: Keeps large dependency folders, build outputs, logs, and
+#    secret environment files out of version control.
+# 3. Important Rules: `node_modules/`, `build/`, `dist/`, `coverage/`, `.env*`
+#    (while keeping `!.env.example` tracked as a safe template).
+# 4. Connected Files: `.env.example`, `package.json`.
+# 5. Data Flow: Read automatically by Git CLI / IDE before commits.
+# 6. Position in Flow: Developer repository hygiene configuration.
+# 7. Simple Explanation: Prevents private secrets and huge auto-downloaded folders
+#    from being pushed to public repositories.
+# ============================================================================
+
+# Installed npm packages (can always be recreated with `npm install`)
+node_modules/
+# Compiled or bundled distribution folders
+build/
+dist/
+coverage/
+# macOS Finder metadata file and runtime log files
+.DS_Store
+*.log
+# Ignore real environment secret files (.env, .env.local), EXCEPT the template below
+.env*
+!.env.example
+
+
+/firebase-applet-config.json
+/public/js/firebase-auth.js
+/public/css/styles.css
+.firebase/
+.firebaserc
+*serviceAccount*.json
+*adminsdk*.json
+*.pem
+*.key
+*.p12
+*.zip

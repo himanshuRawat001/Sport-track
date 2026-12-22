@@ -1,0 +1,102 @@
+<%#
+  ============================================================================
+  FILE SUMMARY: /views/partials/admin-match-form-modal.ejs
+  ============================================================================
+  1. File Name & Purpose: /views/partials/admin-match-form-modal.ejs — Shared
+     Admin modals for scheduling a new match fixture and recording match scores.
+  2. Responsibilities: Renders `#admin-match-modal` (`#admin-match-form`) and
+     `#admin-result-modal` (`#admin-result-form`).
+  3. Important DOM IDs: `admin-match-modal`, `admin-match-form`, `admin-result-modal`,
+     `admin-result-form`, `res-match-id`.
+  4. Connected Files: Included by `/views/admin/dashboard.ejs`; controlled by
+     `/public/js/app.js` -> `window.TrackDB.scheduleMatch` / `recordMatchResult`.
+  5. Data Flow: Admin submits match/score form -> `app.js` calls `TrackDB` ->
+     writes to Firestore `/matches/{matchId}`.
+  6. Position in Flow: Admin fixture & scoreboard authoring UI.
+  7. Simple Beginner Explanation: Gives admins the pop-up boxes to publish a
+     new game fixture or enter final scores and MVP from the dashboard.
+  ============================================================================
+%>
+<!-- Post a New Match Modal -->
+<div id="admin-match-modal" role="dialog" aria-modal="true" aria-labelledby="match-modal-title" class="fixed inset-0 z-50 hidden items-center justify-center bg-[#242424]/50 backdrop-blur-[2px] p-4">
+  <div class="w-full max-w-lg rounded-xl surface-elevated overflow-hidden max-h-[92vh] flex flex-col">
+    <div class="editorial-rule-stripe shrink-0"></div>
+    <div class="p-6 overflow-y-auto">
+      <div class="flex items-center justify-between pb-4 border-b border-[#E6E3DC]">
+        <div>
+          <h3 id="match-modal-title" class="font-display text-3xl font-bold text-[#242424]">Post a New Match</h3>
+
+        </div>
+        <button type="button" data-close-match-modal class="rounded-lg border border-[#E6E3DC] px-3 py-1.5 text-xs font-semibold text-[#858585] hover:text-[#242424] hover:border-[#242424] cursor-pointer">Close</button>
+      </div>
+
+      <form id="admin-match-form" class="mt-5 space-y-4">
+        <div>
+          <label for="mt-sport-name" class="block text-xs font-semibold text-[#242424] mb-1.5">Sport <span class="text-[#FF7849]">*</span></label>
+          <input id="mt-sport-name" name="sportName" type="text" required maxlength="100" list="track-sport-suggestions" placeholder="e.g. Basketball, Football, Cricket" class="w-full rounded-lg border border-[#E6E3DC] bg-white px-3.5 py-2.5 text-sm text-[#242424] placeholder:text-[#858585]/70 focus:border-[#3157E8] focus:outline-none" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="mt-home" class="block text-xs font-semibold text-[#242424] mb-1.5">Team A <span class="text-[#FF7849]">*</span></label>
+            <input id="mt-home" name="homeTeam" type="text" required maxlength="100" placeholder="e.g. CS Hawks" class="w-full rounded-lg border border-[#E6E3DC] bg-white px-3.5 py-2.5 text-sm text-[#242424] placeholder:text-[#858585]/70 focus:border-[#3157E8] focus:outline-none" />
+          </div>
+          <div>
+            <label for="mt-away" class="block text-xs font-semibold text-[#242424] mb-1.5">Team B <span class="text-[#FF7849]">*</span></label>
+            <input id="mt-away" name="awayTeam" type="text" required maxlength="100" placeholder="e.g. Mechanical Lions" class="w-full rounded-lg border border-[#E6E3DC] bg-white px-3.5 py-2.5 text-sm text-[#242424] placeholder:text-[#858585]/70 focus:border-[#3157E8] focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label for="mt-date" class="block text-xs font-semibold text-[#242424] mb-1.5">Match Date <span class="text-[#FF7849]">*</span></label>
+            <input id="mt-date" name="date" type="date" required class="w-full rounded-lg border border-[#E6E3DC] bg-white px-3.5 py-2.5 text-sm text-[#242424] tabular-nums focus:border-[#3157E8] focus:outline-none" />
+          </div>
+          <div>
+            <label for="mt-time" class="block text-xs font-semibold text-[#242424] mb-1.5">Start Time <span class="text-[#FF7849]">*</span></label>
+            <input id="mt-time" name="time" type="time" required class="w-full rounded-lg border border-[#E6E3DC] bg-white px-3.5 py-2.5 text-sm text-[#242424] tabular-nums focus:border-[#3157E8] focus:outline-none" />
+          </div>
+          <label class="col-span-2 text-xs font-semibold">End time
+            <input name="endTime" type="time" required class="block w-full rounded-lg border p-3 mt-2 text-sm">
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="mt-venue" class="block text-xs font-semibold text-[#242424] mb-1.5">Venue / Ground <span class="text-[#FF7849]">*</span></label>
+            <input id="mt-venue" name="venue" type="text" required maxlength="120" placeholder="e.g. Main Arena Court 1" class="w-full rounded-lg border border-[#E6E3DC] bg-white px-3.5 py-2.5 text-sm text-[#242424] placeholder:text-[#858585]/70 focus:border-[#3157E8] focus:outline-none" />
+          </div>
+          <div>
+            <label for="mt-round" class="block text-xs font-semibold text-[#242424] mb-1.5">Round / Stage</label>
+            <input id="mt-round" name="round" type="text" maxlength="80" placeholder="e.g. Semifinal, League" class="w-full rounded-lg border border-[#E6E3DC] bg-white px-3.5 py-2.5 text-sm text-[#242424] placeholder:text-[#858585]/70 focus:border-[#3157E8] focus:outline-none" />
+          </div>
+        </div>
+
+        <label class="block text-xs font-semibold">Eligibility
+          <textarea required name="criteria" maxlength="600" rows="2" placeholder="Who can apply?" class="block w-full rounded-lg border p-3 mt-2 text-sm font-normal"></textarea>
+        </label>
+        <div class="grid grid-cols-2 gap-3">
+          <label class="text-xs font-semibold">Participation
+            <select name="participationType" class="block w-full rounded-lg border p-3 mt-2 text-sm">
+              <option value="team">Team</option><option value="individual">Solo</option>
+            </select>
+          </label>
+          <label class="text-xs font-semibold">Places per team
+            <input name="capacity" type="number" required min="1" max="200" value="5" class="block w-full rounded-lg border p-3 mt-2 text-sm">
+          </label>
+        </div>
+        <p id="match-form-error" class="hidden text-xs font-medium text-rose-600"></p>
+
+        <div class="pt-4 border-t border-[#E6E3DC] flex items-center justify-end gap-3">
+          <button type="button" data-close-match-modal class="rounded-lg border border-[#E6E3DC] bg-white px-4 py-2 text-xs font-semibold text-[#242424] hover:border-[#242424] min-h-[40px] cursor-pointer">Cancel</button>
+          <button type="submit" id="match-form-submit-btn" class="rounded-lg bg-[#3157E8] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#2446C8] transition-colors min-h-[40px] cursor-pointer">
+            Publish Match
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Record Match Score Modal -->
+<%- include('./admin-score-modal') %>

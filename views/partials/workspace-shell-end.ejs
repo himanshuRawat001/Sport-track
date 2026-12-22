@@ -1,0 +1,29 @@
+<%#
+  ============================================================================
+  FILE SUMMARY: /views/partials/workspace-shell-end.ejs
+  ============================================================================
+  1. File Name & Purpose: /views/partials/workspace-shell-end.ejs — Closing half
+     of the authenticated workspace layout started by workspace-shell-start.ejs.
+  2. Responsibilities: Closes `<main>`, renders compact workspace footer, and
+     closes the outer flex shell `</div>`.
+  3. Important Elements: Links back to public Home (`/`), Events (`/#events`),
+     and Sports (`/sports`).
+  4. Connected Files: Included near the bottom of all `/views/student/*.ejs`
+     and `/views/admin/*.ejs` templates right before `modal-and-toast.ejs`.
+  5. Data Flow: Pure closing layout markup.
+  6. Position in Flow: Wraps up every protected workspace view.
+  7. Simple Beginner Explanation: Closes the main content box and adds the small
+     bottom bar on Student and Admin pages.
+  ============================================================================
+%>
+    </main>
+    <footer class="border-t border-[#E6E3DC] bg-white px-6 lg:px-9 py-5 text-xs text-[#858585] flex flex-wrap items-center justify-between gap-4">
+      <a href="/" aria-label="TRACK home" class="font-medium text-[#242424]">TRACK<span class="text-[#FF7849]">.</span> College Sports</a>
+      <div class="flex flex-wrap items-center gap-6">
+        <a href="/" class="hover:text-[#3157E8] transition-colors">Home</a>
+        <a href="/sports" class="hover:text-[#3157E8] transition-colors">Sports &amp; Events</a>
+      </div>
+    </footer>
+  </div>
+</div>
+

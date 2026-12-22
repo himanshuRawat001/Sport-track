@@ -1,0 +1,398 @@
+<%#
+  ============================================================================
+  FILE SUMMARY: /views/student/profile.ejs
+  ============================================================================
+  1. File Name & Purpose: /views/student/profile.ejs — Student Profile
+     & First-Time Onboarding Page (`GET /student/profile`).
+  2. Responsibilities:
+     - Renders the 4-section athlete profile form (`#student-personal-details-form`):
+       (1) Name/College/Course/Duration, (2) Age/Height/Weight, (3) Sports You
+       Play (multi-select + custom sport adder), and (4) Short Bio.
+     - Displays live setup progress bar (`#profile-setup-banner`) when `?setup=1`.
+     - Shows read-only Season Snapshot (`#prof-summary-points`, events, practice logs).
+  3. Important DOM IDs: `#track-profile-page` (`data-setup-mode`, `data-next-url`),
+     `#student-personal-details-form`, `#onboard-sports-grid`, `#prof-summary-*`.
+  4. Connected Files:
+     - Rendered by: `/controllers/student/studentController.js` (`getStudentProfile`).
+     - Form prefill, validation, and Firestore save handled by: `/src/client/auth.ts`
+       (`initStudentOnboardingPage`).
+     - Summary stats hydrated by: `/src/client/live-render.ts` (`renderStudentProfile`).
+  5. Data Flow: Student edits details -> `auth.ts` validates & writes `/users/{uid}`
+     -> updates `profileCompleted: true` -> redirects to `nextUrl` (e.g. `/student`).
+  6. Position in Flow: Student profile editor & mandatory onboarding destination.
+  7. Simple Beginner Explanation: Where students fill in their college, physical
+     stats, sports, and bio—used both during first-time sign-up and anytime
+     they update their athlete dossier.
+  ============================================================================
+%>
+<%- include('../partials/head') %>
+<%- include('../partials/workspace-shell-start') %>
+<%
+  const stu = activeStudent || null;
+  const stuId = stu ? stu.id : '';
+  const displayName = (authUser && authUser.displayName) || (stu && stu.name) || 'Student';
+  const email = (authUser && authUser.email) || (stu && stu.email) || '';
+%>
+
+<div
+  id="track-profile-page"
+  data-setup-mode="<%= isSetupMode ? 'true' : 'false' %>"
+  data-next-url="<%= nextUrl %>"
+  class="space-y-7"
+>
+  <!-- Editorial Page Header -->
+  <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b-2 border-[#242424]">
+    <div>
+
+      <h1 id="prof-header-name" class="font-display text-5xl font-extrabold uppercase tracking-tight text-[#242424] mt-1 leading-none">
+        <%= displayName %>
+      </h1>
+      <p id="prof-header-meta" class="text-sm text-[#858585] mt-2"><%= email || 'Update your personal athletic profile below.' %></p>
+    </div>
+    <div class="flex flex-wrap items-center gap-3">
+      <% if (isSetupMode) { %>
+        <a href="<%= nextUrl %>" class="rounded-lg border border-[#E6E3DC] bg-white px-4 py-2 text-xs font-semibold text-[#242424] hover:border-[#242424] transition-colors min-h-[40px] inline-flex items-center">
+          Skip for now
+        </a>
+      <% } else { %>
+        <a href="/student<%= stuId ? '?studentId=' + stuId : '' %>" class="rounded-lg border border-[#E6E3DC] bg-white px-4 py-2 text-xs font-semibold text-[#242424] hover:border-[#242424] transition-colors min-h-[40px] inline-flex items-center">
+          ← Back to Dashboard
+        </a>
+      <% } %>
+    </div>
+  </div>
+
+  <!-- Setup Welcome Banner -->
+  <div id="profile-setup-banner" class="<%= isSetupMode ? '' : 'hidden' %> rounded-2xl surface-lavender px-6 py-5 space-y-3.5">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div>
+        <p class="text-sm font-bold text-[#242424]">Complete your personal details</p>
+        <p class="text-xs text-[#242424]/75 mt-0.5">Add your college, course, duration, age, height, weight, sports you play, and a short bio.</p>
+      </div>
+      <div class="flex items-center gap-2.5 text-xs shrink-0" aria-live="polite">
+        <span id="onboarding-progress-label" class="font-semibold text-[#242424]">0 of 4 done</span>
+        <span id="onboarding-progress-pct" class="font-mono font-bold text-[#3157E8] tabular-nums">0%</span>
+      </div>
+    </div>
+    <div class="grid grid-cols-4 gap-2">
+      <div data-progress-step="1" class="h-1.5 rounded-full bg-[#E6E3DC] transition-colors"></div>
+      <div data-progress-step="2" class="h-1.5 rounded-full bg-[#E6E3DC] transition-colors"></div>
+      <div data-progress-step="3" class="h-1.5 rounded-full bg-[#E6E3DC] transition-colors"></div>
+      <div data-progress-step="4" class="h-1.5 rounded-full bg-[#E6E3DC] transition-colors"></div>
+    </div>
+  </div>
+
+  <!-- Error & Success Banners -->
+  <div id="onboarding-error-box" role="alert" class="hidden rounded-xl border border-[#DC2626]/30 bg-[#FEF2F2] px-4 py-3 text-sm text-[#991B1B] flex items-start justify-between gap-3">
+    <span id="onboarding-error-text" class="leading-relaxed"></span>
+    <button type="button" id="onboarding-error-dismiss" class="text-xs font-semibold text-[#991B1B] hover:underline shrink-0 py-0.5 px-1.5" aria-label="Dismiss error">
+      Dismiss
+    </button>
+  </div>
+
+  <div id="onboarding-success-box" role="status" class="hidden rounded-xl border border-[#15803D]/30 bg-[#F0FDF4] px-4 py-3 text-sm text-[#166534] flex items-start justify-between gap-3">
+    <span id="onboarding-success-text" class="leading-relaxed"></span>
+    <button type="button" id="onboarding-success-dismiss" class="text-xs font-semibold text-[#166534] hover:underline shrink-0 py-0.5 px-1.5" aria-label="Dismiss message">
+      Dismiss
+    </button>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+    <form id="student-personal-details-form" novalidate class="lg:col-span-8 surface-card rounded-2xl overflow-hidden">
+      <!-- Section 1: Name, College & Course -->
+      <section class="p-6 sm:p-8 space-y-5">
+        <div class="flex items-baseline justify-between gap-4">
+          <div>
+
+            <h2 class="font-display text-3xl font-extrabold uppercase tracking-tight text-[#242424] mt-0.5 leading-none">
+              Name, College &amp; Course
+            </h2>
+          </div>
+          <span id="section-status-1" class="text-xs text-[#858585] font-medium">Required</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="sm:col-span-2">
+            <label for="onboard-name" class="block text-xs font-semibold text-[#242424] mb-1.5">
+              Full Name <span class="text-[#FF7849]" aria-hidden="true">*</span>
+            </label>
+            <input
+              id="onboard-name"
+              name="displayName"
+              type="text"
+              required
+              maxlength="100"
+              value="<%= authUser && authUser.displayName ? authUser.displayName : '' %>"
+              placeholder="Your full name"
+              class="w-full rounded-lg border border-[#E6E3DC] bg-[#FAF9F6] px-3.5 py-2.5 text-sm text-[#242424] placeholder:text-[#858585] focus:bg-white focus:border-[#3157E8] focus:outline-none transition-colors min-h-[44px]"
+            />
+            <p id="onboard-name-error" class="hidden mt-1.5 text-xs text-[#DC2626]" role="alert"></p>
+          </div>
+
+          <div class="sm:col-span-2">
+            <label for="onboard-college" class="block text-xs font-semibold text-[#242424] mb-1.5">
+              College / University <span class="text-[#FF7849]" aria-hidden="true">*</span>
+            </label>
+            <input
+              id="onboard-college"
+              name="college"
+              type="text"
+              required
+              maxlength="120"
+              placeholder="e.g., National Institute of Technology"
+              class="w-full rounded-lg border border-[#E6E3DC] bg-[#FAF9F6] px-3.5 py-2.5 text-sm text-[#242424] placeholder:text-[#858585] focus:bg-white focus:border-[#3157E8] focus:outline-none transition-colors min-h-[44px]"
+            />
+            <p id="onboard-college-error" class="hidden mt-1.5 text-xs text-[#DC2626]" role="alert"></p>
+          </div>
+
+          <div>
+            <label for="onboard-course" class="block text-xs font-semibold text-[#242424] mb-1.5">
+              Course <span class="text-[#FF7849]" aria-hidden="true">*</span>
+            </label>
+            <input
+              id="onboard-course"
+              name="course"
+              type="text"
+              required
+              maxlength="100"
+              placeholder="e.g., B.Tech Computer Science, BBA"
+              class="w-full rounded-lg border border-[#E6E3DC] bg-[#FAF9F6] px-3.5 py-2.5 text-sm text-[#242424] placeholder:text-[#858585] focus:bg-white focus:border-[#3157E8] focus:outline-none transition-colors min-h-[44px]"
+            />
+            <p id="onboard-course-error" class="hidden mt-1.5 text-xs text-[#DC2626]" role="alert"></p>
+          </div>
+
+          <div>
+            <label for="onboard-duration" class="block text-xs font-semibold text-[#242424] mb-1.5">
+              Duration <span class="text-[#FF7849]" aria-hidden="true">*</span>
+            </label>
+            <input
+              id="onboard-duration"
+              name="duration"
+              type="text"
+              required
+              maxlength="60"
+              placeholder="e.g., 4 Years (2024–2028)"
+              class="w-full rounded-lg border border-[#E6E3DC] bg-[#FAF9F6] px-3.5 py-2.5 text-sm text-[#242424] placeholder:text-[#858585] focus:bg-white focus:border-[#3157E8] focus:outline-none transition-colors min-h-[44px]"
+            />
+            <div class="mt-2 flex flex-wrap gap-1.5">
+              <% ['2 Years', '3 Years', '4 Years', '5 Years'].forEach((preset) => { %>
+                <button
+                  type="button"
+                  data-duration-preset="<%= preset %>"
+                  class="rounded-md border border-[#E6E3DC] bg-[#FAF9F6] px-2.5 py-1 text-xs font-medium text-[#858585] hover:border-[#3157E8] hover:text-[#3157E8] transition-colors"
+                >
+                  <%= preset %>
+                </button>
+              <% }) %>
+            </div>
+            <p id="onboard-duration-error" class="hidden mt-1.5 text-xs text-[#DC2626]" role="alert"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 2: Age, Height & Weight -->
+      <section class="p-6 sm:p-8 border-t border-[#E6E3DC] space-y-5">
+        <div class="flex items-baseline justify-between gap-4">
+          <div>
+
+            <h2 class="font-display text-3xl font-extrabold uppercase tracking-tight text-[#242424] mt-0.5 leading-none">
+              Age, Height &amp; Weight
+            </h2>
+          </div>
+          <span id="section-status-2" class="text-xs text-[#858585] font-medium">Required</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label for="onboard-age" class="block text-xs font-semibold text-[#242424] mb-1.5">
+              Age (years) <span class="text-[#FF7849]" aria-hidden="true">*</span>
+            </label>
+            <input
+              id="onboard-age"
+              name="age"
+              type="number"
+              inputmode="numeric"
+              min="12"
+              max="100"
+              required
+              placeholder="e.g., 20"
+              class="w-full rounded-lg border border-[#E6E3DC] bg-[#FAF9F6] px-3.5 py-2.5 text-sm font-mono tabular-nums text-[#242424] placeholder:text-[#858585] focus:bg-white focus:border-[#3157E8] focus:outline-none transition-colors min-h-[44px]"
+            />
+            <p id="onboard-age-error" class="hidden mt-1.5 text-xs text-[#DC2626]" role="alert"></p>
+          </div>
+
+          <div>
+            <label for="onboard-height" class="block text-xs font-semibold text-[#242424] mb-1.5">
+              Height <span class="text-[#FF7849]" aria-hidden="true">*</span>
+            </label>
+            <input
+              id="onboard-height"
+              name="height"
+              type="text"
+              required
+              maxlength="40"
+              placeholder="e.g., 178 cm or 5'10&quot;"
+              class="w-full rounded-lg border border-[#E6E3DC] bg-[#FAF9F6] px-3.5 py-2.5 text-sm font-mono tabular-nums text-[#242424] placeholder:text-[#858585] focus:bg-white focus:border-[#3157E8] focus:outline-none transition-colors min-h-[44px]"
+            />
+            <p id="onboard-height-error" class="hidden mt-1.5 text-xs text-[#DC2626]" role="alert"></p>
+          </div>
+
+          <div>
+            <label for="onboard-weight" class="block text-xs font-semibold text-[#242424] mb-1.5">
+              Weight <span class="text-[#FF7849]" aria-hidden="true">*</span>
+            </label>
+            <input
+              id="onboard-weight"
+              name="weight"
+              type="text"
+              required
+              maxlength="40"
+              placeholder="e.g., 68 kg or 150 lbs"
+              class="w-full rounded-lg border border-[#E6E3DC] bg-[#FAF9F6] px-3.5 py-2.5 text-sm font-mono tabular-nums text-[#242424] placeholder:text-[#858585] focus:bg-white focus:border-[#3157E8] focus:outline-none transition-colors min-h-[44px]"
+            />
+            <p id="onboard-weight-error" class="hidden mt-1.5 text-xs text-[#DC2626]" role="alert"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 3: Sports You Play -->
+      <section class="p-6 sm:p-8 border-t border-[#E6E3DC] space-y-5">
+        <div class="flex items-baseline justify-between gap-4">
+          <div>
+
+            <h2 class="font-display text-3xl font-extrabold uppercase tracking-tight text-[#242424] mt-0.5 leading-none">
+              Sports You Play
+            </h2>
+            <p class="text-xs text-[#858585] mt-1.5">Pick at least one sport (up to 10) or add your own.</p>
+          </div>
+          <span id="onboard-sports-count" class="font-mono text-xs text-[#858585] tabular-nums shrink-0">0 / 10 selected</span>
+        </div>
+
+        <div id="onboard-sports-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5" role="group" aria-label="Select sports you play">
+          <% sportOptions.forEach((sportName) => { %>
+            <button
+              type="button"
+              data-sport-option="<%= sportName %>"
+              aria-pressed="false"
+              class="rounded-lg border border-[#E6E3DC] bg-white px-3.5 py-2.5 text-left text-xs font-medium text-[#242424] hover:border-[#3157E8]/50 hover:bg-[#FAF9F6] transition-colors min-h-[44px] flex items-center justify-between gap-2"
+            >
+              <span class="truncate"><%= sportName %></span>
+              <span data-sport-check class="hidden text-[#3157E8] font-bold shrink-0" aria-hidden="true">✓</span>
+            </button>
+          <% }) %>
+        </div>
+
+        <!-- Custom Sport Adder -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-1">
+          <label for="onboard-custom-sport" class="sr-only">Add another sport</label>
+          <input
+            id="onboard-custom-sport"
+            type="text"
+            maxlength="60"
+            placeholder="Play another sport? Type it here (e.g., Archery, Chess)"
+            class="flex-1 rounded-lg border border-[#E6E3DC] bg-[#FAF9F6] px-3.5 py-2.5 text-sm text-[#242424] placeholder:text-[#858585] focus:bg-white focus:border-[#3157E8] focus:outline-none transition-colors min-h-[44px]"
+          />
+          <button
+            type="button"
+            id="onboard-add-sport-btn"
+            class="rounded-lg border border-[#242424] bg-white px-4 py-2.5 text-xs font-semibold text-[#242424] hover:bg-[#FAF9F6] transition-colors whitespace-nowrap min-h-[44px]"
+          >
+            + Add Sport
+          </button>
+        </div>
+
+        <div id="onboard-custom-sports-list" class="hidden flex-wrap gap-2 pt-1"></div>
+        <p id="onboard-sports-error" class="hidden text-xs text-[#DC2626]" role="alert"></p>
+      </section>
+
+      <!-- Section 4: Short Bio -->
+      <section class="p-6 sm:p-8 border-t border-[#E6E3DC] space-y-4">
+        <div class="flex items-baseline justify-between gap-4">
+          <div>
+
+            <h2 class="font-display text-3xl font-extrabold uppercase tracking-tight text-[#242424] mt-0.5 leading-none">
+              Short Bio
+            </h2>
+          </div>
+          <span id="onboard-bio-counter" class="font-mono text-xs text-[#858585] tabular-nums">0 / 600</span>
+        </div>
+
+        <div>
+          <label for="onboard-bio" class="block text-xs font-semibold text-[#242424] mb-1.5">
+            About You <span class="text-[#FF7849]" aria-hidden="true">*</span>
+          </label>
+          <textarea
+            id="onboard-bio"
+            name="bio"
+            rows="4"
+            required
+            maxlength="600"
+            placeholder="Write a few lines about yourself, the sports you enjoy, or your goals..."
+            class="w-full rounded-lg border border-[#E6E3DC] bg-[#FAF9F6] px-3.5 py-3 text-sm text-[#242424] placeholder:text-[#858585] focus:bg-white focus:border-[#3157E8] focus:outline-none transition-colors leading-relaxed"
+          ></textarea>
+          <p id="onboard-bio-error" class="hidden mt-1.5 text-xs text-[#DC2626]" role="alert"></p>
+        </div>
+      </section>
+
+      <!-- Submit Footer -->
+      <div class="px-6 sm:px-8 py-5 border-t border-[#E6E3DC] bg-[#FAF9F6] flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
+        <% if (isSetupMode) { %>
+          <a
+            href="<%= nextUrl %>"
+            class="text-center rounded-lg border border-[#E6E3DC] bg-white px-4 py-2.5 text-xs font-semibold text-[#242424] hover:border-[#242424] transition-colors min-h-[44px] inline-flex items-center justify-center"
+          >
+            Finish later
+          </a>
+        <% } else { %>
+
+        <% } %>
+        <button
+          type="submit"
+          id="onboarding-submit-btn"
+          class="rounded-lg bg-[#3157E8] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#2446C8] transition-colors min-h-[44px] inline-flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+        >
+          <svg data-btn-spinner class="hidden h-4 w-4 animate-spin text-white shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+            <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 0 1 8-8v3a5 5 0 0 0-5 5H4Z"></path>
+          </svg>
+          <span data-submit-label><%= isSetupMode ? 'Save & Continue' : 'Save Details' %></span>
+        </button>
+      </div>
+    </form>
+
+    <!-- Read-Only Activity & Practice Summary -->
+    <aside class="lg:col-span-4 space-y-6">
+      <div class="surface-lavender rounded-2xl p-6 space-y-4">
+
+        <h2 class="font-display text-3xl font-extrabold uppercase tracking-tight text-[#242424] leading-none">My Activity</h2>
+        <dl class="grid grid-cols-2 gap-4 text-xs pt-3 border-t border-[#3157E8]/15">
+          <div>
+            <dt class="text-[#242424]/70">Points</dt>
+            <dd id="prof-summary-points" class="text-[#3157E8] font-display text-3xl font-extrabold mt-1 tabular-nums leading-none">0</dd>
+          </div>
+          <div>
+            <dt class="text-[#242424]/70">Events applied for</dt>
+            <dd id="prof-summary-events-count" class="text-[#242424] font-display text-3xl font-extrabold mt-1 tabular-nums leading-none">0</dd>
+          </div>
+          <div class="col-span-2 pt-2 border-t border-[#3157E8]/15">
+            <dt class="text-[#242424]/70">Practice Sessions</dt>
+            <dd id="prof-summary-logs-count" class="text-[#FF7849] font-display text-3xl font-extrabold mt-1 tabular-nums leading-none">0</dd>
+          </div>
+        </dl>
+      </div>
+
+      <div class="surface-card rounded-2xl p-6">
+        <div class="flex items-center justify-between gap-2 pb-4 border-b border-[#E6E3DC]">
+          <h2 class="font-display text-2xl font-extrabold uppercase tracking-tight text-[#242424] leading-none">Practice History</h2>
+          <a href="/student#practice" class="text-xs font-semibold text-[#3157E8] hover:text-[#2446C8]">Manage →</a>
+        </div>
+        <div id="prof-summary-logs" class="mt-4 space-y-2.5">
+          <p class="text-sm text-[#858585]">No practice logs yet. Add them from your <a href="/student#practice" class="text-[#3157E8] font-semibold hover:underline">Dashboard</a>.</p>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<%- include('../partials/workspace-shell-end') %>
+<%- include('../partials/modal-and-toast') %>

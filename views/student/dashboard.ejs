@@ -1,0 +1,66 @@
+<%- include('../partials/head') %>
+<%- include('../partials/workspace-shell-start') %>
+
+<div class="personal-page">
+  <h1>My dashboard</h1>
+  <a href="/student/profile?setup=1&next=/student" id="student-onboarding-reminder" class="hidden text-sm font-semibold text-[#3157E8]">Complete your profile →</a>
+  <section id="personal-summary" class="personal-summary" aria-label="My sports activity"></section>
+  <section class="entry-panel">
+    <div class="personal-tabs" role="group" aria-label="My activity">
+      <button type="button" data-personal-view="applications" aria-pressed="true">My applications</button>
+      <button type="button" data-personal-view="results" aria-pressed="false">My results</button>
+    </div>
+    <div id="personal-list" aria-live="polite"><p class="entry-empty">Loading your applications…</p></div>
+  </section>
+  <details id="practice" class="entry-panel entry-info">
+    <summary>Practice log · <span id="practice-log-count" class="text-xs font-normal text-slate-500"></span></summary>
+        <form id="performance-log-form" class="mt-5 space-y-3.5">
+          <input type="hidden" id="log-id" name="id" value="" />
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="log-metric" class="block text-xs font-semibold text-[#242424] mb-1">Activity or Drill</label>
+              <input id="log-metric" name="metric" type="text" required maxlength="80" placeholder="e.g., 100m Sprint, Free Throws" class="w-full rounded-lg border border-[#E6E3DC] bg-[#FAF9F6] px-3 py-2 text-sm text-[#242424] placeholder:text-[#858585] focus:bg-white focus:border-[#3157E8] focus:outline-none" />
+            </div>
+            <div>
+              <label for="log-sport" class="block text-xs font-semibold text-[#242424] mb-1">Sport (optional)</label>
+              <input id="log-sport" name="sport" type="text" maxlength="60" placeholder="e.g., Basketball, Running" class="w-full rounded-lg border border-[#E6E3DC] bg-[#FAF9F6] px-3 py-2 text-sm text-[#242424] placeholder:text-[#858585] focus:bg-white focus:border-[#3157E8] focus:outline-none" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="log-value" class="block text-xs font-semibold text-[#242424] mb-1">Result / Score</label>
+              <input id="log-value" name="value" type="text" required maxlength="60" placeholder="e.g., 12.4s, 18/20, 5 km" class="w-full rounded-lg border border-[#E6E3DC] bg-[#FAF9F6] px-3 py-2 text-sm text-[#242424] placeholder:text-[#858585] focus:bg-white focus:border-[#3157E8] focus:outline-none" />
+            </div>
+            <div>
+              <label for="log-date" class="block text-xs font-semibold text-[#242424] mb-1">Date</label>
+              <input id="log-date" name="date" type="date" required class="w-full rounded-lg border border-[#E6E3DC] bg-[#FAF9F6] px-3 py-2 text-sm text-[#242424] tabular-nums focus:bg-white focus:border-[#3157E8] focus:outline-none" />
+            </div>
+          </div>
+          <div>
+            <label for="log-note" class="block text-xs font-semibold text-[#242424] mb-1">Personal Note (optional)</label>
+            <input id="log-note" name="note" type="text" maxlength="240" placeholder="How did it go? Anything to work on next time?" class="w-full rounded-lg border border-[#E6E3DC] bg-[#FAF9F6] px-3 py-2 text-sm text-[#242424] placeholder:text-[#858585] focus:bg-white focus:border-[#3157E8] focus:outline-none" />
+          </div>
+          <div class="flex items-center gap-2 pt-1">
+            <button type="submit" id="practice-log-submit-btn" class="flex-1 rounded-lg bg-[#3157E8] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#2446C8] transition-colors min-h-[42px]">
+              Add to Practice Log
+            </button>
+            <button type="button" id="practice-log-cancel-edit" class="hidden rounded-lg border border-[#E6E3DC] bg-white px-3.5 py-2.5 text-xs font-semibold text-[#242424] hover:bg-[#FAF9F6] transition-colors min-h-[42px]">
+              Cancel
+            </button>
+          </div>
+        </form>
+
+        <div class="mt-6 pt-5 border-t border-[#E6E3DC] space-y-3">
+          <div class="flex items-center justify-between gap-3">
+            <h3 class="text-xs font-mono uppercase tracking-[0.12em] font-semibold text-[#242424]">Saved Entries</h3>
+            <label for="practice-log-search" class="sr-only">Filter practice logs</label>
+            <input id="practice-log-search" type="search" placeholder="Filter logs..." class="w-40 rounded-lg border border-[#E6E3DC] bg-[#FAF9F6] px-2.5 py-1.5 text-xs text-[#242424] placeholder:text-[#858585] focus:bg-white focus:border-[#3157E8] focus:outline-none" />
+          </div>
+          <div id="performance-log-list" class="space-y-3 text-xs">
+            <p class="text-[#858585]">No practice logs yet. Add your first session above.</p>
+          </div>
+        </div>
+  </details>
+</div>
+<%- include('../partials/workspace-shell-end') %>
+<%- include('../partials/modal-and-toast') %>

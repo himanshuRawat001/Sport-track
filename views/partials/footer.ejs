@@ -1,0 +1,60 @@
+<%#
+  ============================================================================
+  FILE SUMMARY: /views/partials/footer.ejs
+  ============================================================================
+  1. File Name & Purpose: /views/partials/footer.ejs — Shared editorial footer
+     for public pages (`/`, `/sports`).
+  2. Responsibilities: Displays Track brand summary, Explore links, and role-aware
+     Portal shortcuts (Student Sign In / Admin Sign In or active dashboard link).
+  3. Important Variables: `authUser` (determines which portal links are displayed).
+  4. Connected Files: Included by `/views/home/index.ejs` and `/views/sports/explore.ejs`.
+  5. Data Flow: Reads `authUser` -> renders static HTML footer.
+  6. Position in Flow: Bottom section of public-facing pages above modal-and-toast.ejs.
+  7. Simple Beginner Explanation: Shared page bottom section so public pages stay
+     consistent without duplicating footer HTML.
+  ============================================================================
+%>
+<%
+  const footerSignedIn = Boolean(typeof authUser !== 'undefined' && authUser);
+  const footerIsAdmin = Boolean(footerSignedIn && authUser.role === 'admin');
+%>
+<footer class="border-t-2 border-[#242424] bg-white">
+  <div class="editorial-rule-stripe"></div>
+  <div class="mx-auto max-w-[1360px] px-6 py-12">
+    <div class="grid grid-cols-1 md:grid-cols-12 gap-8 pb-10 border-b border-[#E6E3DC]">
+      <div class="md:col-span-5">
+        <a href="/" aria-label="TRACK home" class="font-display text-4xl font-extrabold tracking-tight text-[#242424] leading-none">
+          TRACK<span class="text-[#FF7849]">.</span>
+        </a>
+        <p class="mt-3 text-sm text-[#858585] leading-relaxed max-w-sm">
+          College events, teams and results.
+        </p>
+      </div>
+      <div class="md:col-span-3">
+        <h3 class="text-xs font-semibold tracking-wide text-[#242424] mb-3.5">Explore</h3>
+        <ul class="space-y-2.5 text-sm text-[#858585]">
+          <li><a href="/sports" class="hover:text-[#3157E8] transition-colors">Sports &amp; Events</a></li>
+        </ul>
+      </div>
+      <div class="md:col-span-4">
+        <h3 class="text-xs font-semibold tracking-wide text-[#242424] mb-3.5">Portals</h3>
+        <ul class="space-y-2.5 text-sm text-[#858585]">
+          <% if (!footerSignedIn) { %>
+            <li><a href="/login?role=student" class="hover:text-[#3157E8] transition-colors">Student Login</a></li>
+            <li><a href="/login?role=admin" class="hover:text-[#3157E8] transition-colors">Admin Login</a></li>
+          <% } else if (footerIsAdmin) { %>
+            <li><a href="/admin" class="hover:text-[#3157E8] transition-colors">Admin Dashboard</a></li>
+            <li><a href="/admin/profile" class="hover:text-[#3157E8] transition-colors">Admin Profile</a></li>
+          <% } else { %>
+            <li><a href="/student" class="hover:text-[#3157E8] transition-colors">Student Dashboard</a></li>
+            <li><a href="/student/profile" class="hover:text-[#3157E8] transition-colors">My Profile</a></li>
+          <% } %>
+        </ul>
+      </div>
+    </div>
+    <div class="pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[#858585]">
+      <span class="font-medium text-[#242424]">College Sports</span>
+      <span>Events · Teams · Results</span>
+    </div>
+  </div>
+</footer>

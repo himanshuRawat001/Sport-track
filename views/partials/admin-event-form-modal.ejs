@@ -1,0 +1,206 @@
+<%#
+  ============================================================================
+  FILE SUMMARY: /views/partials/admin-event-form-modal.ejs
+  ============================================================================
+  1. File Name & Purpose: /views/partials/admin-event-form-modal.ejs — Shared
+     Admin modal form for creating and editing Sports Events.
+  2. Responsibilities: Captures post type, title, sport, venue, description,
+     date, start/end times, registration deadline, status, eligibility criteria,
+     and Participation Mode (Individual vs. Team with dynamic team builder).
+  3. Important DOM IDs: `#admin-post-modal`, `#admin-post-form`, `#post-form-id`,
+     `#post-form-team-builder`, `#post-form-teams-list`, `#post-form-error`.
+  4. Connected Files: Included by `/views/admin/dashboard.ejs`,
+     `/views/admin/postings.ejs`, and `/views/admin/event-details.ejs`;
+     controlled by `/public/js/app.js` -> `window.TrackDB.createPost/updatePost`.
+  5. Data Flow: Admin fills form -> `app.js` validates & calls `TrackDB` ->
+     writes `/posts/{id}` and `/posts/{id}/teams/{teamId}` in Firestore.
+  6. Position in Flow: Admin event authoring UI component.
+  7. Simple Beginner Explanation: Provides the pop-up form (and dynamic team
+     builder) whenever an admin clicks "+ Post New Event" or "Edit Event".
+  ============================================================================
+%>
+<!-- Post New Event / Edit Event Modal -->
+<aside hidden id="event-draft" class="rounded-xl bg-[#E8E3FA] p-4 my-4">
+  <div class="flex flex-wrap items-center gap-3 text-sm">
+    <strong id="draft-label" class="flex-1 break-words"></strong>
+    <button type="button" id="resume-draft" class="font-semibold text-[#3157E8]">Resume draft</button>
+    <button type="button" id="discard-draft" class="text-rose-600">Discard</button>
+  </div>
+</aside>
+<div id="admin-post-modal" role="dialog" aria-modal="true" aria-labelledby="admin-post-modal-title" class="fixed inset-0 z-50 hidden items-center justify-center bg-[#242424]/50 backdrop-blur-[2px] p-4">
+  <div class="w-full max-w-2xl rounded-xl surface-elevated overflow-hidden max-h-[92vh] flex flex-col">
+    <div class="editorial-rule-stripe shrink-0"></div>
+    <div class="p-6 overflow-y-auto">
+      <div class="flex items-center justify-between pb-4 border-b border-[#E6E3DC]">
+        <div>
+          <h3 id="admin-post-modal-title" class="font-display text-3xl font-bold text-[#242424]">Post New Event</h3>
+
+        </div>
+        <button type="button" data-close-post-modal class="rounded-lg border border-[#E6E3DC] px-3 py-1.5 text-xs font-semibold text-[#858585] hover:text-[#242424] hover:border-[#242424] cursor-pointer">Close</button>
+      </div>
+
+      <form id="admin-post-form" class="mt-5 space-y-5">
+        <%# Empty when creating a new event; populated with postId when editing %>
+        <input type="hidden" name="postId" id="post-form-id" value="" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <input type="hidden" id="post-form-category" name="category" value="Sports Event">
+          <div>
+            <label for="post-form-title" class="block text-xs font-semibold text-[#242424] mb-1.5">Event name <span class="text-[#FF7849]">*</span></label>
+            <input id="post-form-title" name="title" type="text" required maxlength="140" placeholder="e.g. Inter-Department Sports Day" class="w-full rounded-lg border border-[#E6E3DC] bg-white px-3.5 py-2.5 text-sm text-[#242424] placeholder:text-[#858585]/70 focus:border-[#3157E8] focus:outline-none" />
+          </div>
+
+          <div>
+            <label for="post-form-place" class="block text-xs font-semibold text-[#242424] mb-1.5">Venue</label>
+            <input id="post-form-place" name="place" type="text" maxlength="160" placeholder="e.g. Main Indoor Arena" class="w-full rounded-lg border border-[#E6E3DC] bg-white px-3.5 py-2.5 text-sm text-[#242424] placeholder:text-[#858585]/70 focus:border-[#3157E8] focus:outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <label for="post-form-body" class="block text-xs font-semibold text-[#242424] mb-1.5">Event Description <span class="text-[#FF7849]">*</span></label>
+          <textarea id="post-form-body" name="body" rows="3" required maxlength="2000" placeholder="Describe format, schedule highlights, rules, and what participants should bring..." class="w-full rounded-lg border border-[#E6E3DC] bg-white px-3.5 py-2.5 text-sm text-[#242424] placeholder:text-[#858585]/70 focus:border-[#3157E8] focus:outline-none"></textarea>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label for="post-form-date" class="block text-xs font-semibold text-[#242424] mb-1.5">Event Date <span class="text-[#FF7849]">*</span></label>
+            <input id="post-form-date" name="eventDate" type="date" required class="w-full rounded-lg border border-[#E6E3DC] bg-white px-3.5 py-2.5 text-sm text-[#242424] tabular-nums focus:border-[#3157E8] focus:outline-none" />
+          </div>
+          <div>
+            <label for="post-form-time" class="block text-xs font-semibold text-[#242424] mb-1.5">Start Time <span class="text-[#FF7849]">*</span></label>
+            <input id="post-form-time" name="eventTime" type="time" required class="w-full rounded-lg border border-[#E6E3DC] bg-white px-3.5 py-2.5 text-sm text-[#242424] tabular-nums focus:border-[#3157E8] focus:outline-none" />
+          </div>
+          <div>
+            <label for="post-form-end-time" class="block text-xs font-semibold text-[#242424] mb-1.5">End Time <span class="text-[#FF7849]">*</span></label>
+            <input id="post-form-end-time" name="endTime" type="time" required class="w-full rounded-lg border border-[#E6E3DC] bg-white px-3.5 py-2.5 text-sm text-[#242424] tabular-nums focus:border-[#3157E8] focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="post-form-deadline" class="block text-xs font-semibold text-[#242424] mb-1.5">Last date to apply <span class="text-[#FF7849]">*</span></label>
+            <input id="post-form-deadline" name="registrationDeadline" type="date" required class="w-full rounded-lg border border-[#E6E3DC] bg-white px-3.5 py-2.5 text-sm text-[#242424] tabular-nums focus:border-[#3157E8] focus:outline-none" />
+          </div>
+          <div>
+            <label for="post-form-status" class="block text-xs font-semibold text-[#242424] mb-1.5">Event Status</label>
+            <select id="post-form-status" name="eventStatus" class="w-full rounded-lg border border-[#E6E3DC] bg-white px-3.5 py-2.5 text-sm text-[#242424] focus:border-[#3157E8] focus:outline-none">
+              <option value="Upcoming">Upcoming</option>
+              <option value="Ongoing">Ongoing</option>
+              <option value="Finished">Finished</option>
+            </select>
+          </div>
+        </div>
+
+        <fieldset id="sport-section" class="space-y-4">
+        <div class="border-t pt-4">
+          <h4 class="font-bold">Sports &amp; eligibility</h4>
+          <p class="text-xs text-[#858585]">Students can apply separately for each sport.</p>
+        </div>
+          <div>
+            <label for="post-form-sport-name" class="block text-xs font-semibold text-[#242424] mb-1.5">Sport <span class="text-[#FF7849]">*</span></label>
+            <input id="post-form-sport-name" name="sportName" type="text" required maxlength="100" list="track-sport-suggestions" placeholder="e.g. Basketball, Football, Athletics" class="w-full rounded-lg border border-[#E6E3DC] bg-white px-3.5 py-2.5 text-sm text-[#242424] placeholder:text-[#858585]/70 focus:border-[#3157E8] focus:outline-none" />
+            <datalist id="track-sport-suggestions">
+              <option value="Basketball"></option>
+              <option value="Football"></option>
+              <option value="Cricket"></option>
+              <option value="Volleyball"></option>
+              <option value="Badminton"></option>
+              <option value="Table Tennis"></option>
+              <option value="Athletics"></option>
+              <option value="Swimming"></option>
+              <option value="Tennis"></option>
+              <option value="Chess"></option>
+            </datalist>
+            <input type="hidden" name="sportId" id="post-form-sport-id" value="all" />
+          </div>
+
+        <div>
+          <label for="post-form-criteria" class="block text-xs font-semibold text-[#242424] mb-1.5">Eligibility <span class="text-[#FF7849]">*</span></label>
+          <textarea id="post-form-criteria" name="criteria" rows="2" required maxlength="600" placeholder="e.g. Open to all full-time undergraduate & postgraduate students with valid college ID." class="w-full rounded-lg border border-[#E6E3DC] bg-white px-3.5 py-2.5 text-sm text-[#242424] placeholder:text-[#858585]/70 focus:border-[#3157E8] focus:outline-none"></textarea>
+        </div>
+
+        <!-- Participation Mode -->
+        <div class="rounded-xl border border-[#E6E3DC] bg-[#FAF9F6] p-4 space-y-4">
+          <div>
+            <span class="block text-xs font-semibold text-[#242424] mb-2">Solo or Team <span class="text-[#FF7849]">*</span></span>
+            <div class="grid grid-cols-2 gap-3">
+              <label class="flex items-center gap-2.5 rounded-lg border border-[#E6E3DC] bg-white px-3.5 py-2.5 cursor-pointer hover:border-[#3157E8] transition-colors">
+                <input type="radio" name="participationType" value="individual" id="post-form-type-individual" checked class="h-4 w-4 accent-[#3157E8] border-[#E6E3DC]" />
+                <div>
+                  <span class="block text-sm font-semibold text-[#242424]">Solo</span>
+                  <span class="block text-xs text-[#858585]">Apply individually</span>
+                </div>
+              </label>
+              <label class="flex items-center gap-2.5 rounded-lg border border-[#E6E3DC] bg-white px-3.5 py-2.5 cursor-pointer hover:border-[#3157E8] transition-colors">
+                <input type="radio" name="participationType" value="team" id="post-form-type-team" class="h-4 w-4 accent-[#3157E8] border-[#E6E3DC]" />
+                <div>
+                  <span class="block text-sm font-semibold text-[#242424]">Team</span>
+                  <span class="block text-xs text-[#858585]">Set team names and sizes</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- Team Builder (Shown only when Team is selected) -->
+          <div id="post-form-team-builder" class="hidden space-y-3 pt-3 border-t border-[#E6E3DC]">
+            <div class="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <label for="post-form-team-count" class="block text-xs font-semibold text-[#242424] mb-1">Number of Teams</label>
+                <input id="post-form-team-count" type="number" min="1" max="32" value="2" class="w-28 rounded-lg border border-[#E6E3DC] bg-white px-3 py-2 text-sm text-[#242424] tabular-nums focus:border-[#3157E8] focus:outline-none" />
+              </div>
+              <button type="button" id="post-form-add-team-btn" class="rounded-lg bg-[#E8E3FA] px-3.5 py-2 text-xs font-semibold text-[#3157E8] hover:bg-[#dcd4f7] transition-colors min-h-[38px] cursor-pointer">
+                + Add Team
+              </button>
+            </div>
+
+            <div class="space-y-2">
+              <div class="grid grid-cols-12 gap-2 text-xs font-semibold text-[#858585] px-1">
+                <span class="col-span-7">Team Name</span>
+                <span class="col-span-4">Team size</span>
+                <span class="col-span-1"></span>
+              </div>
+              <div id="post-form-teams-list" class="space-y-2"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="extra-sports" class="space-y-4"></div>
+        <button id="add-sport" type="button" class="w-full rounded-lg border border-dashed border-[#3157E8] p-3 text-sm font-semibold text-[#3157E8]">+ Add another sport</button>
+        <template id="sport-fields">
+          <fieldset class="p-4 space-y-3 rounded-xl border border-[#E6E3DC] bg-[#FAF9F6] text-sm">
+            <div class="flex items-center justify-between">
+              <strong>Additional sport</strong>
+              <button type="button" data-remove-sport class="text-xs text-rose-600">Remove sport</button>
+            </div>
+            <label class="block">Sport
+              <input required data-name maxlength="100" list="track-sport-suggestions" class="block w-full rounded-lg bg-white border p-2 mt-1">
+            </label>
+            <label class="block">Eligibility
+              <textarea required data-criteria maxlength="600" rows="2" class="block w-full rounded-lg bg-white border p-2 mt-1"></textarea>
+            </label>
+            <label class="block">Participation
+              <select class="block w-full rounded-lg bg-white border p-2 mt-1">
+                <option value="individual">Solo</option><option value="team">Team</option>
+              </select>
+            </label>
+            <fieldset disabled hidden class="space-y-2">
+              <p class="text-xs">Team name and maximum players</p>
+              <div data-teams class="space-y-2"></div>
+              <button type="button" data-add-team class="text-xs font-semibold text-[#3157E8]">+ Add team</button>
+            </fieldset>
+          </fieldset>
+        </template>
+        </fieldset>
+        <p id="draft-status" role="status" class="text-xs text-[#3157E8]"></p>
+        <p id="post-form-error" class="hidden text-xs font-medium text-rose-600"></p>
+
+        <div class="pt-4 border-t border-[#E6E3DC] flex items-center justify-end gap-3">
+          <button type="button" data-close-post-modal class="rounded-lg border border-[#E6E3DC] bg-white px-4 py-2 text-xs font-semibold text-[#242424] hover:border-[#242424] min-h-[40px] cursor-pointer">Cancel</button>
+          <button type="submit" id="post-form-submit-btn" class="rounded-lg bg-[#3157E8] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#2446C8] transition-colors min-h-[40px] cursor-pointer">
+            Publish Event
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>

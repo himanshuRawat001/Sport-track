@@ -1,0 +1,181 @@
+<%#
+  ============================================================================
+  FILE SUMMARY: /views/partials/workspace-shell-start.ejs
+  ============================================================================
+  1. File Name & Purpose: /views/partials/workspace-shell-start.ejs — Shared
+     authenticated workspace layout wrapper (Left Sidebar + Sticky Topbar +
+     Client Auth Gate).
+  2. Responsibilities:
+     - Checks `authUser` role (`student` vs `admin`) and renders `#workspace-auth-gate`
+       if the server cookie wasn't verified yet (so `src/client/auth.ts` can verify
+       Firebase Auth in the browser before revealing workspace data).
+     - Renders fixed 256px left sidebar (`<aside>`) with Student or Admin links,
+       signed-in user card (`[data-auth-user-*]`), and `[data-sign-out-btn]`.
+     - Renders sticky top header with breadcrumbs, quick action buttons, and
+       mobile navigation drawer (`#workspace-mobile-drawer`).
+     - Opens the `<main>` container closed by `workspace-shell-end.ejs`.
+  3. Important Variables & Attributes: `workspace` ('student'|'admin'), `authUser`,
+     `activeNav`, `breadcrumbs`, `data-requires-auth`, `data-server-authenticated`.
+  4. Connected Files: Included by all `/views/student/*.ejs` and `/views/admin/*.ejs`;
+     paired with `/views/partials/workspace-shell-end.ejs` and controlled by
+     `/src/client/auth.ts` (`guardProtectedWorkspace`).
+  5. Data Flow: Receives controller layout vars -> outputs shell + opens `<main>`.
+  6. Position in Flow: Wraps every protected Student and Admin dashboard page.
+  7. Simple Beginner Explanation: Gives every Student and Admin page the same
+     left menu bar, breadcrumb header, sign-out button, and security screen.
+  ============================================================================
+%>
+<%# Server-side role check: matches Student pages to non-admins and Admin pages to admins %>
+<% const serverAuthorized = Boolean(typeof authUser !== 'undefined' && authUser && (workspace === 'student' ? authUser.role !== 'admin' : authUser.role === 'admin')); %>
+<div
+  class="min-h-screen flex bg-[#FAF9F6] text-[#242424]"
+  data-requires-auth="<%= workspace %>"
+  data-server-uid="<%= serverAuthorized ? authUser.uid : '' %>"
+  data-server-authenticated="<%= serverAuthorized ? 'true' : 'false' %>"
+>
+  <%# If the server session cookie is missing/expired, cover the UI until Firebase Auth verifies or redirects %>
+  <% if (!serverAuthorized || workspace === 'admin') { %>
+    <div id="workspace-auth-gate" class="fixed inset-0 z-50 flex items-center justify-center bg-[#FAF9F6] px-6">
+      <div class="surface-card rounded-xl p-7 max-w-sm w-full text-center space-y-2">
+        <div class="editorial-rule-stripe rounded-full mb-3"></div>
+        <p class="font-display text-3xl font-bold text-[#242424]">Checking Access</p>
+        <p class="text-xs text-[#858585]">Verifying your Track session...</p>
+      </div>
+    </div>
+  <% } %>
+
+  <!-- Desktop Sidebar -->
+  <aside class="portal-rail hidden lg:flex lg:w-[256px] lg:flex-col lg:fixed lg:inset-y-0 border-r border-[#E6E3DC] bg-white">
+    <div class="editorial-rule-stripe"></div>
+    <div class="flex items-baseline justify-between px-6 py-5 border-b border-[#E6E3DC]">
+      <a href="/" aria-label="TRACK home" class="font-display text-3xl font-extrabold tracking-tight text-[#242424] whitespace-nowrap shrink-0 leading-none">
+        TRACK<span class="text-[#FF7849]">.</span>
+      </a>
+      <span class="text-xs font-semibold text-[#858585]"><%= workspace === 'admin' ? 'Admin' : 'Student' %></span>
+    </div>
+
+    <nav aria-label="Sidebar navigation" class="flex-1 overflow-y-auto px-4 py-6 space-y-7">
+      <% if (workspace === 'student') { %>
+        <div>
+
+          <ul class="space-y-1 text-sm">
+            <li>
+              <a href="/student<%= typeof activeStudent !== 'undefined' && activeStudent ? '?studentId=' + activeStudent.id : '' %>" class="flex items-center justify-between rounded-lg px-3 py-2.5 font-medium transition-colors <%= activeNav === 'student-dashboard' ? 'bg-[#E8E3FA] text-[#3157E8] font-semibold' : 'text-[#242424]/80 hover:bg-[#FAF9F6] hover:text-[#242424]' %>">
+                <span>Dashboard</span>
+              </a>
+            </li>
+            <li>
+              <a href="/student/profile<%= typeof activeStudent !== 'undefined' && activeStudent ? '?id=' + activeStudent.id : '' %>" class="flex items-center justify-between rounded-lg px-3 py-2.5 font-medium transition-colors <%= activeNav === 'student-profile' ? 'bg-[#E8E3FA] text-[#3157E8] font-semibold' : 'text-[#242424]/80 hover:bg-[#FAF9F6] hover:text-[#242424]' %>">
+                <span>My Profile</span>
+              </a>
+            </li>
+            <li>
+              <a href="/sports<%= typeof activeStudent !== 'undefined' && activeStudent ? '?studentId=' + activeStudent.id : '' %>" class="flex items-center justify-between rounded-lg px-3 py-2.5 font-medium text-[#242424]/80 hover:bg-[#FAF9F6] hover:text-[#242424] transition-colors">
+                <span>Sports &amp; Events</span>
+              </a>
+            </li>
+          </ul>
+        </div>
+      <% } else { %>
+        <div>
+
+          <ul class="space-y-1 text-sm">
+            <li>
+              <a href="/admin" class="block rounded-lg px-3 py-2.5 font-medium transition-colors <%= activeNav === 'admin-dashboard' ? 'bg-[#E8E3FA] text-[#3157E8] font-semibold' : 'text-[#242424]/80 hover:bg-[#FAF9F6] hover:text-[#242424]' %>">
+                Dashboard
+              </a>
+            </li>
+
+            <li>
+              <a href="/admin/sports-matches" class="block rounded-lg px-3 py-2.5 font-medium transition-colors <%= activeNav === 'admin-sports-matches' ? 'bg-[#E8E3FA] text-[#3157E8] font-semibold' : 'text-[#242424]/80 hover:bg-[#FAF9F6] hover:text-[#242424]' %>">
+                Sports &amp; Events
+              </a>
+            </li>
+            <li>
+              <a href="/admin/students" class="block rounded-lg px-3 py-2.5 font-medium transition-colors <%= activeNav === 'admin-students' ? 'bg-[#E8E3FA] text-[#3157E8] font-semibold' : 'text-[#242424]/80 hover:bg-[#FAF9F6] hover:text-[#242424]' %>">
+                Applications
+              </a>
+            </li>
+            <li>
+              <a href="/admin/profile" class="block rounded-lg px-3 py-2.5 font-medium transition-colors <%= activeNav === 'admin-profile' ? 'bg-[#E8E3FA] text-[#3157E8] font-semibold' : 'text-[#242424]/80 hover:bg-[#FAF9F6] hover:text-[#242424]' %>">
+                Admin Profile
+              </a>
+            </li>
+          </ul>
+        </div>
+        <div class="pt-4 border-t border-[#E6E3DC]">
+
+          <ul class="space-y-1 text-sm">
+            <li><a href="/sports" class="block rounded-lg px-3 py-2 text-[#858585] hover:bg-[#FAF9F6] hover:text-[#242424] transition-colors">Public page</a></li>
+          </ul>
+        </div>
+      <% } %>
+    </nav>
+
+    <div class="border-t border-[#E6E3DC] p-4 space-y-2.5 bg-[#FAF9F6]">
+      <div class="px-2 pb-1">
+        <p data-auth-user-name class="text-xs font-semibold text-[#242424] truncate"><%= typeof authUser !== 'undefined' && authUser ? authUser.displayName : '' %></p>
+        <p data-auth-user-email class="text-xs text-[#858585] truncate mt-0.5"><%= typeof authUser !== 'undefined' && authUser ? authUser.email : '' %></p>
+        <p data-auth-user-role class="text-xs font-semibold text-[#3157E8] mt-0.5"><%= typeof authUser !== 'undefined' && authUser ? (authUser.role === 'admin' ? 'Administrator' : 'Student') : '' %></p>
+      </div>
+      <button type="button" data-sign-out-btn class="block w-full text-center rounded-lg border border-[#E6E3DC] bg-white px-3 py-2 text-xs font-semibold text-[#242424] hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 transition-colors cursor-pointer">
+        Sign Out
+      </button>
+      <a href="/" class="block w-full text-center rounded-lg px-3 py-1.5 text-xs font-medium text-[#858585] hover:text-[#242424] transition-colors">Back to Home</a>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 lg:pl-[256px] flex flex-col min-w-0">
+    <header class="sticky top-0 z-30 border-b border-[#E6E3DC] bg-[#FAF9F6]/95 backdrop-blur-md">
+      <div class="flex items-center justify-between gap-4 px-6 py-3.5">
+        <div class="flex items-center gap-3 min-w-0">
+          <button type="button" data-workspace-drawer-toggle class="lg:hidden inline-flex items-center justify-center rounded-lg border border-[#E6E3DC] bg-white px-3 py-2 text-xs font-semibold text-[#242424] hover:border-[#242424] min-h-[44px]">
+            Menu
+          </button>
+          <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-sm text-[#858585] truncate">
+            <% breadcrumbs.forEach((crumb, idx) => { %>
+              <% if (idx > 0) { %><span aria-hidden="true" class="text-[#C8C3B8]">/</span><% } %>
+              <span class="<%= idx === breadcrumbs.length - 1 ? 'text-[#242424] font-semibold truncate' : 'hidden sm:inline' %>"><%= crumb %></span>
+            <% }) %>
+          </nav>
+        </div>
+
+        <div class="flex items-center gap-2.5 shrink-0">
+          <%- include('theme-toggle') %>
+          <% if (workspace === 'admin') { %>
+            <% if (activeNav !== 'admin-dashboard' || breadcrumbs.length > 2) { %>
+              <a href="/admin" class="inline-flex items-center rounded-lg border border-[#E6E3DC] bg-white px-4 py-2 text-xs font-semibold text-[#242424] hover:border-[#242424] transition-colors whitespace-nowrap shrink-0 min-h-[40px]">
+                Back to Dashboard
+              </a>
+            <% } %>
+          <% } else { %>
+            <a href="/sports" class="hidden sm:inline-flex items-center rounded-lg border border-[#E6E3DC] bg-white px-4 py-2 text-xs font-semibold text-[#242424] hover:border-[#3157E8] hover:text-[#3157E8] transition-colors whitespace-nowrap shrink-0 min-h-[40px]">
+              Sports &amp; Events
+            </a>
+          <% } %>
+        </div>
+      </div>
+
+      <!-- Mobile Workspace Drawer -->
+      <div id="workspace-mobile-drawer" class="hidden lg:hidden border-t border-[#E6E3DC] bg-white px-6 py-4">
+        <div class="grid grid-cols-2 gap-2 text-sm">
+          <% if (workspace === 'student') { %>
+            <a href="/student" class="rounded-lg px-3 py-2 text-[#242424] hover:bg-[#FAF9F6]">Dashboard</a>
+            <a href="/student/profile" class="rounded-lg px-3 py-2 text-[#242424] hover:bg-[#FAF9F6]">My Profile</a>
+            <a href="/sports" class="rounded-lg px-3 py-2 text-[#242424] hover:bg-[#FAF9F6]">Sports &amp; Events</a>
+          <% } else { %>
+            <a href="/admin" class="rounded-lg px-3 py-2 text-[#242424] hover:bg-[#FAF9F6]">Dashboard</a>
+            <a href="/admin/sports-matches" class="rounded-lg px-3 py-2 text-[#242424] hover:bg-[#FAF9F6]">Sports &amp; Events</a>
+            <a href="/admin/students" class="rounded-lg px-3 py-2 text-[#242424] hover:bg-[#FAF9F6]">Applications</a>
+            <a href="/admin/profile" class="rounded-lg px-3 py-2 text-[#242424] hover:bg-[#FAF9F6]">Admin Profile</a>
+            <a href="/sports" class="rounded-lg px-3 py-2 text-[#242424] hover:bg-[#FAF9F6]">Public page</a>
+          <% } %>
+        </div>
+        <div class="mt-3 pt-3 border-t border-[#E6E3DC] flex items-center gap-2">
+          <a href="/" class="flex-1 text-center rounded-lg border border-[#E6E3DC] bg-white px-3 py-2 text-xs font-semibold text-[#242424] hover:bg-[#FAF9F6]">Back to Home</a>
+          <button type="button" data-sign-out-btn class="flex-1 text-center rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100">Sign Out</button>
+        </div>
+      </div>
+    </header>
+    <main class="flex-1 p-6 lg:p-9 max-w-[1320px] w-full mx-auto">

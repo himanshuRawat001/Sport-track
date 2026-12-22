@@ -1,0 +1,24 @@
+{
+  "name": "track-college-sports",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "npm run build && node server.js",
+    "dev": "npm start",
+    "build": "node build.js && tailwindcss -i src/styles/input.css -o public/css/styles.css --minify",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "dotenv": "^17.2.3",
+    "ejs": "^7.0.2",
+    "express": "^4.21.2",
+    "firebase": "^13.4.0",
+    "esbuild": "^0.28.0",
+    "tailwindcss": "^4.3.3"
+  },
+  "engines": {
+    "node": ">=22.14"
+  }
+}
